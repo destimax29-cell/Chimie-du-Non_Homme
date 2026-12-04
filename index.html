@@ -3977,7 +3977,149 @@ render();home();
   }catch(e){}
 })();
 </script>
+<script>
+(function(){
+  var RG=function(k){try{return RAW.g.call(localStorage,k)}catch(e){return null}};
+  var RS=function(k,v){try{RAW.s.call(localStorage,k,v)}catch(e){}};
+  var E=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+  var $b=function(id){return document.getElementById(id)};
 
+  /* ===== A. stabilité : écritures regroupées ===== */
+  var flush=function(){};
+  try{
+    var P=Storage.prototype,sI=P.setItem,gI=P.getItem,rI=P.removeItem,pend={},tm=0;
+    flush=function(){clearTimeout(tm);tm=0;var o=pend;pend={};for(var k in o){try{sI.call(localStorage,k,o[k])}catch(e){}}};
+    P.setItem=function(k,v){if(this!==localStorage)return sI.call(this,k,v);pend[k]=String(v);if(!tm)tm=setTimeout(flush,350)};
+    P.getItem=function(k){if(this===localStorage&&Object.prototype.hasOwnProperty.call(pend,k))return pend[k];return gI.call(this,k)};
+    P.removeItem=function(k){if(this===localStorage)delete pend[k];return rI.call(this,k)};
+    addEventListener('pagehide',flush);
+    document.addEventListener('visibilitychange',function(){if(document.hidden)flush()});
+  }catch(e){}
+
+  /* ===== A2. enregistreur de blocages ===== */
+  var act='',actT=0;
+  function lab(t){try{var el=(t.closest&&t.closest('button,select,input,textarea,label,a,.term'))||t;return(el.id?'#'+el.id+' ':'')+(el.textContent||el.placeholder||el.tagName||'').replace(/\s+/g,' ').trim().slice(0,28)+' @'+(document.body.dataset.sec||'?')}catch(e){return'?'}}
+  ['click','input','change'].forEach(function(ev){document.addEventListener(ev,function(e){act=lab(e.target);var n=Date.now();if(n-actT>800){actT=n;RS('cnh_act',JSON.stringify({a:act,t:n}))}},true)});
+  var LAG=[],CR=[];
+  try{LAG=JSON.parse(RG('cnh_lag')||'[]')}catch(e){}
+  try{CR=JSON.parse(RG('cnh_crash')||'[]')}catch(e){}
+  if(RG('cnh_alive')==='1'){try{var la=JSON.parse(RG('cnh_act')||'null');CR.unshift({t:la?la.t:Date.now(),a:la?la.a:'?'});CR=CR.slice(0,15);RS('cnh_crash',JSON.stringify(CR))}catch(e){}}
+  RS('cnh_alive','1');
+  addEventListener('pagehide',function(){RS('cnh_alive','0')});
+  document.addEventListener('visibilitychange',function(){RS('cnh_alive',document.hidden?'0':'1')});
+  try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.duration>300){LAG.unshift({t:Date.now(),ms:Math.round(e.duration),a:act});LAG=LAG.slice(0,25);RS('cnh_lag',JSON.stringify(LAG))}})}).observe({entryTypes:['longtask']})}catch(e){}
+
+  /* ===== B. données ===== */
+  function allKeys(){flush();var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(cnh_bak|cnh_lag|cnh_alive|cnh_act|cnh_crash)/.test(k))continue;o[k]=RG(k)}return o}
+  function light(d){
+    try{if(d.cnhc){var c=JSON.parse(d.cnhc);['cover','avatar','logo'].forEach(function(k){delete c[k]});d.cnhc=JSON.stringify(c)}}catch(e){}
+    Object.keys(d).forEach(function(k){if(/cnhcarte2$/.test(k)){try{var c=JSON.parse(d[k]);delete c.photo;d[k]=JSON.stringify(c)}catch(e){}}});
+    return d}
+  function dumpStr(lt){var d=allKeys();if(lt)d=light(d);return JSON.stringify(d)}
+  function wrapS(ds){return '{"app":"qg","v":1,"date":"'+new Date().toISOString()+'","data":'+ds+'}'}
+  function lt(){var c=$b('bk_lt');return !!(c&&c.checked)}
+  function fileOf(){var l=lt();return new File([wrapS(dumpStr(l))],'QG-sauvegarde-'+new Date().toISOString().slice(0,10)+(l?'-legere':'')+'.json',{type:'application/json'})}
+  function info(){
+    flush();var U=[];try{U=JSON.parse(RG('cnhsubjs')||'[]')}catch(e){}
+    var S=[{id:'chimie',icon:'⚗️',name:'Chimie'},{id:'physique',icon:'⚛️',name:'Physique'}].concat(Array.isArray(U)?U:[]),Q=[];
+    try{Q=JSON.parse(RG('cnh_qa')||'[]')}catch(e){}
+    return S.map(function(s){var k=s.id==='chimie'?'cnh':s.id+'_cnh',t=[];try{t=JSON.parse(RG(k)||'[]')}catch(e){}
+      return{s:s,t:t.length,q:Q.filter(function(x){return x&&x.m===s.id}).length}})}
+
+  /* copies automatiques (IndexedDB) */
+  var dbp;
+  function odb(){return dbp||(dbp=new Promise(function(ok,ko){var r=indexedDB.open('cnh_bk',1);r.onupgradeneeded=function(){var d=r.result;d.createObjectStore('b',{keyPath:'id',autoIncrement:true});d.createObjectStore('h')};r.onsuccess=function(){ok(r.result)};r.onerror=function(){ko(r.error)}}))}
+  function tx(st,mode,f){return odb().then(function(d){return new Promise(function(ok,ko){var t=d.transaction(st,mode),r=f(t.objectStore(st));t.oncomplete=function(){ok(r&&r.result)};t.onerror=function(){ko(t.error)}})})}
+  function snap(force){
+    var s=dumpStr(0);
+    return tx('b','readonly',function(st){return st.getAll()}).then(function(L){
+      L=L||[];var last=L.length?L[L.length-1]:null;
+      if(!force&&last&&last.d===s)return 0;
+      return tx('b','readwrite',function(st){st.add({t:Date.now(),d:s,n:s.length});L.slice(0,Math.max(0,L.length-7)).forEach(function(x){st.delete(x.id)})}).then(function(){return 1})})}
+  setTimeout(function(){var l=+RG('cnh_lastauto')||0;if(Date.now()-l>8*36e5){RS('cnh_lastauto',String(Date.now()));snap(false).catch(function(){})}},6000);
+
+  /* fichier automatique (PC : Edge / Chrome) */
+  var FH=null,lastW='',needPerm=false,FSA=!!window.showSaveFilePicker;
+  function writeFH(force){
+    if(!FH)return Promise.resolve(0);
+    return FH.queryPermission({mode:'readwrite'}).then(function(p){
+      if(p!=='granted'){needPerm=true;return 0}
+      needPerm=false;var ds=dumpStr(0);if(!force&&ds===lastW)return 0;
+      return FH.createWritable().then(function(w){return w.write(wrapS(ds)).then(function(){return w.close()})}).then(function(){lastW=ds;RS('cnh_lastbk',String(Date.now()));return 1})
+    }).catch(function(){return 0})}
+  if(FSA){
+    tx('h','readonly',function(s){return s.get('f')}).then(function(h){FH=h||null;if(FH)writeFH(false)}).catch(function(){});
+    setInterval(function(){if(FH)writeFH(false)},60000);
+    document.addEventListener('visibilitychange',function(){if(document.hidden&&FH)writeFH(false)});
+  }
+
+  /* ===== interface ===== */
+  var M=document.createElement('div');M.id='bkm';M.className='sh';M.style.zIndex=160;
+  M.innerHTML='<div class="shb" style="max-height:94vh;overflow:auto"><b>💾 Sauvegardes</b><small style="display:block;margin:4px 0 8px">Un seul fichier contient toutes tes matières, tes questions, tes erreurs, ta progression et tes réglages. Les chansons de la playlist n\'y sont pas.</small>'
+   +'<div id="bk_stat"></div>'
+   +'<div class="row"><span>Version légère (sans photos ni logos)</span><input type="checkbox" id="bk_lt"></div>'
+   +'<button class="b wide" onclick="BK.share()">📤 Envoyer / enregistrer (WhatsApp, Drive, e-mail…)</button>'
+   +'<button class="b g wide" style="margin-top:6px" onclick="BK.dl()">⬇ Télécharger le fichier</button>'
+   +'<label class="f" style="display:block;text-align:center;margin:6px 0">⬆ Restaurer depuis un fichier<input type="file" accept=".json" hidden onchange="BK.file(this)"></label>'
+   +'<div id="bk_fsa"></div><div id="bk_auto"></div><div id="bk_diag"></div>'
+   +'<button class="b g wide" style="margin-top:10px" onclick="BK.x()">Fermer</button></div>';
+  document.body.appendChild(M);M.onclick=function(e){if(e.target===M)BK.x()};
+  function ago(t){return new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+  function paint(){
+    var I=info(),tot=I.reduce(function(a,x){return a+x.t+x.q},0),l=+RG('cnh_lastbk')||0;
+    $b('bk_stat').innerHTML='<div class="c"><b>'+I.length+' matières</b> · '+tot+' ajouts<br><small>Dernière sauvegarde : '+(l?ago(l):'jamais')+'</small>'
+      +I.map(function(x){return '<div class="row" style="margin:6px 0"><span>'+E(x.s.icon+' '+x.s.name)+'</span><small>'+x.t+' termes ajoutés · '+x.q+' questions</small></div>'}).join('')+'</div>';
+    var f='';
+    if(FSA){
+      f='<div class="c"><b>🖥 Sauvegarde automatique dans un fichier</b>';
+      if(FH&&!needPerm)f+='<br><small>✅ Active : le fichier est mis à jour chaque minute.</small><button class="b g wide" style="margin-top:8px" onclick="BK.pick()">Changer de fichier</button>';
+      else if(FH)f+='<br><small>⚠ Le navigateur demande de réautoriser l\'accès.</small><button class="b wide" style="margin-top:8px" onclick="BK.perm()">Autoriser</button>';
+      else f+='<small style="display:block;margin:4px 0 8px">À faire une seule fois. Choisis un fichier dans un dossier OneDrive ou Google Drive pour avoir aussi une copie en ligne.</small><button class="b wide" onclick="BK.pick()">Choisir le fichier</button>';
+      f+='</div>';
+    }
+    $b('bk_fsa').innerHTML=f;
+    $b('bk_auto').innerHTML='<div class="c"><b>🕘 Copies automatiques</b><small style="display:block;margin:4px 0 8px">Créées toutes les 8 h si tes données ont changé. Les 8 dernières sont gardées dans ce navigateur.</small><div id="bk_al"><small>Chargement…</small></div><button class="b g wide" style="margin-top:8px" onclick="BK.now()">Créer une copie maintenant</button></div>';
+    tx('b','readonly',function(s){return s.getAll()}).then(function(L){
+      L=(L||[]).slice().reverse();var el=$b('bk_al');if(!el)return;
+      el.innerHTML=L.length?L.map(function(x){return '<div class="row" style="margin:6px 0"><span>'+ago(x.t)+' <small>'+Math.round(x.n/1024)+' Ko</small></span><button class="b g sm" onclick="BK.rs('+x.id+')">↩ Restaurer</button></div>'}).join(''):'<small>Aucune copie pour l\'instant.</small>';
+    }).catch(function(){var el=$b('bk_al');if(el)el.innerHTML='<small>Copies indisponibles sur ce navigateur.</small>'});
+    $b('bk_diag').innerHTML='<details class="c"><summary><b>🩺 Diagnostic (blocages)</b></summary><small style="display:block;margin:6px 0">À m\'envoyer en photo si l\'app se bloque.</small>'
+      +'<b style="display:block;margin-top:6px">Arrêts anormaux</b>'+(CR.length?CR.slice(0,6).map(function(x){return '<div class="row" style="margin:4px 0"><small>'+ago(x.t)+'</small><small>'+E(x.a)+'</small></div>'}).join(''):'<small>Aucun.</small>')
+      +'<b style="display:block;margin-top:8px">Actions lentes (plus de 0,3 s)</b>'+(LAG.length?LAG.slice(0,8).map(function(x){return '<div class="row" style="margin:4px 0"><small>'+ago(x.t)+' · '+x.ms+' ms</small><small>'+E(x.a)+'</small></div>'}).join(''):'<small>Aucune.</small>')
+      +'<button class="b g wide" style="margin-top:8px" onclick="BK.clr()">Effacer le diagnostic</button></details>';
+  }
+  function done(){RS('cnh_lastbk',String(Date.now()));if(M.classList.contains('on'))paint();banner()}
+  window.BK={
+    open:function(){paint();M.classList.add('on')},
+    x:function(){M.classList.remove('on')},
+    share:function(){var f=fileOf();
+      if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Sauvegarde QG'}).then(done).catch(function(e){if(!e||e.name!=='AbortError')BK.dl()});
+      else BK.dl()},
+    dl:function(){var f=fileOf(),a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},4000);done()},
+    file:function(inp){var f=inp.files[0];inp.value='';if(!f)return;
+      f.text().then(function(t){return snap(true).catch(function(){}).then(function(){flush();XF.load(t)})})},
+    rs:function(id){tx('b','readonly',function(s){return s.get(id)}).then(function(x){if(!x)return;snap(true).catch(function(){}).then(function(){flush();XF.load(wrapS(x.d))})})},
+    now:function(){snap(true).then(paint).catch(function(){alert('Copie impossible sur ce navigateur.')})},
+    pick:function(){
+      window.showSaveFilePicker({suggestedName:'QG-sauvegarde-auto.json',types:[{description:'Sauvegarde QG',accept:{'application/json':['.json']}}]})
+        .then(function(h){FH=h;return tx('h','readwrite',function(s){s.put(h,'f')})}).then(function(){return writeFH(true)}).then(paint).catch(function(){})},
+    perm:function(){FH.requestPermission({mode:'readwrite'}).then(function(p){if(p==='granted'){needPerm=false;return writeFH(true)}}).then(paint).catch(function(){})},
+    clr:function(){LAG=[];CR=[];RS('cnh_lag','[]');RS('cnh_crash','[]');paint()}
+  };
+
+  /* rappel sur l'accueil */
+  function banner(){
+    var hm=$b('home');if(!hm)return;var b=$b('bkban'),l=+RG('cnh_lastbk')||0,d=l?Math.floor((Date.now()-l)/864e5):999;
+    if(d<7){if(b)b.remove();return}
+    if(!b){b=document.createElement('div');b.id='bkban';b.className='c';b.style.cssText='order:3;grid-column:1/-1;cursor:pointer';b.onclick=function(){BK.open()};hm.appendChild(b)}
+    b.innerHTML='<b>💾 '+(l?'Dernière sauvegarde il y a '+d+' jours':'Aucune sauvegarde enregistrée')+'</b><small style="display:block">Touche ici : un seul fichier pour toutes tes matières.</small>';
+  }
+  var h0=home;home=function(){h0();banner()};
+  var bar=$b('sc5');
+  if(bar){var b=document.createElement('button');b.innerHTML='<i><b>💾</b></i><span>Sauvegarde</span>';b.onclick=function(){BK.open()};bar.insertBefore(b,bar.children[3]||null)}
+  banner();
+})();
+</script>
   
 </body>
 </html>
