@@ -4120,6 +4120,38 @@ render();home();
   banner();
 })();
 </script>
+
+<script>
+(function(){
+  var RG=function(k){try{return RAW.g.call(localStorage,k)}catch(e){return null}};
+  var RS=function(k,v){try{RAW.s.call(localStorage,k,v)}catch(e){}};
+  var log=[];try{log=JSON.parse(RG('cnh_lag2')||'[]')}catch(e){}
+  function add(o){o.t=Date.now();o.s=document.body.dataset.sec||'?';log.unshift(o);log=log.slice(0,30);RS('cnh_lag2',JSON.stringify(log))}
+  /* gels : un minuteur régulier qui retarde = la page était bloquée */
+  var last=performance.now();
+  setInterval(function(){
+    var n=performance.now(),gap=n-last-250;last=n;
+    if(!document.hidden&&gap>120)add({k:'gel',ms:Math.round(gap)});
+  },250);
+  /* tâches longues */
+  try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.duration>120)add({k:'tâche',ms:Math.round(e.duration)})})}).observe({entryTypes:['longtask']})}catch(e){}
+  /* mémoire */
+  function mem(){try{var m=performance.memory;return m?Math.round(m.usedJSHeapSize/1048576)+' Mo':''}catch(e){return''}}
+  /* éléments dans la page */
+  function nodes(){return document.getElementsByTagName('*').length}
+  /* affichage dans le diagnostic */
+  var d=document.createElement('div');d.id='bkd2';
+  function paint(){
+    var el=document.getElementById('bk_diag');if(!el||document.getElementById('bkd2')&&document.getElementById('bkd2').parentNode===el)return;
+    d.innerHTML='<div class="c"><b>🔬 Gels détaillés</b><small style="display:block;margin:4px 0">Éléments dans la page : '+nodes()+' · mémoire : '+(mem()||'n/d')+'</small>'
+      +(log.length?log.slice(0,12).map(function(x){return '<div class="row" style="margin:4px 0"><small>'+new Date(x.t).toLocaleTimeString('fr-FR')+' · '+x.k+' '+x.ms+' ms</small><small>écran : '+x.s+'</small></div>'}).join(''):'<small>Aucun gel noté.</small>')
+      +'<button class="b g wide" style="margin-top:8px" onclick="localStorage.setItem(\'cnh_lag2\',\'[]\');this.parentNode.remove()">Effacer</button></div>';
+    el.appendChild(d);
+  }
+  var o=window.BK&&BK.open;
+  if(o)BK.open=function(){o.apply(BK,arguments);setTimeout(paint,150)};
+})();
+</script>
   
 </body>
 </html>
