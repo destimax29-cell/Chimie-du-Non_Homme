@@ -3932,6 +3932,52 @@ render();home();
   apply(G('cnh_proj')==='1');
 })();
 </script>
+<script>
+(function(){
+  /* 1. tri français rapide : un seul comparateur réutilisé */
+  try{
+    var col=new Intl.Collator('fr'),lc=String.prototype.localeCompare;
+    String.prototype.localeCompare=function(b,l,o){
+      if(l==='fr'&&o===undefined)return col.compare(this,b);
+      return lc.call(this,b,l,o);
+    };
+  }catch(e){}
 
+  /* 2. dessiner les cartes seulement quand elles sont visibles */
+  document.head.insertAdjacentHTML('beforeend','<style>'
+    +'.term{content-visibility:auto;contain-intrinsic-size:auto 120px}'
+    +'#qxlist>.c{content-visibility:auto;contain-intrinsic-size:auto 170px}'
+    +'#perfb{position:fixed;left:8px;bottom:8px;z-index:500;background:#c0392b;color:#fff;font:700 12px Arial;padding:6px 10px;border-radius:10px;display:none;max-width:60vw}'
+    +'</style>');
+
+  /* 3. regrouper les redessins + mesurer */
+  var badge=document.createElement('div');badge.id='perfb';document.body.appendChild(badge);var bt;
+  function slow(n,ms){
+    if(ms<80)return;
+    badge.textContent='⏱ '+n+' : '+Math.round(ms)+' ms';badge.style.display='block';
+    clearTimeout(bt);bt=setTimeout(function(){badge.style.display='none'},8000);
+    try{console.warn('LENT',n,Math.round(ms)+' ms')}catch(e){}
+  }
+  function timed(n,f){return function(){var t=performance.now();var r=f.apply(this,arguments);slow(n,performance.now()-t);return r}}
+  function coalesce(n,f){
+    var p=0,self=null;
+    return function(){
+      if(p)return;p=1;
+      requestAnimationFrame(function(){p=0;var t=performance.now();try{f.call(self)}catch(e){console.error(e)}slow(n,performance.now()-t)});
+    };
+  }
+  try{home=coalesce('home',home)}catch(e){}
+  try{render=coalesce('render',render)}catch(e){}
+  try{go=timed('go',go)}catch(e){}
+
+  /* 4. recherche : attendre la fin de la frappe */
+  try{
+    var s=document.getElementById('s'),f0=s&&s.oninput,t;
+    if(s&&f0)s.oninput=function(){var a=this;clearTimeout(t);t=setTimeout(function(){f0.call(a)},200)};
+  }catch(e){}
+})();
+</script>
+
+  
 </body>
 </html>
