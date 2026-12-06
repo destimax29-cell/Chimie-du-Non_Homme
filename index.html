@@ -4510,7 +4510,75 @@ const st=$b('start');if(st)st.insertAdjacentHTML('beforeend','<button class="b" 
  try{RAW.s.call(localStorage,'cnh_proj','0');document.body.classList.remove('proj')}catch(e){}
 })();
 </script>
+<style id="perf2">
+@media (min-width:900px){
+ .term{content-visibility:auto!important;contain-intrinsic-size:auto 120px!important;contain:layout style}
+ #qxlist>.c{content-visibility:auto!important;contain-intrinsic-size:auto 170px!important}
+ #bmbox{max-width:1180px!important}
+ #bmbox .bmtop{gap:14px}
+ #bmbox .bmcat{font-size:17px;letter-spacing:.08em;text-transform:uppercase}
+ #bmbox .bmsc b{font-size:48px}
+ #bmbox .bmtm b{font-size:72px}
+ #bmbox .bmtm .bar{height:12px}
+ #bmbox .bmw{height:min(58vh,560px)!important;gap:18px}
+ #bmbox .bmq{padding:36px 48px;border-radius:44px 16px 44px 16px}
+ #bmbox .bmqt.l{font-size:46px}#bmbox .bmqt.m{font-size:36px}#bmbox .bmqt.s{font-size:27px}
+ #bmbox .bml{width:210px!important;padding:10px 0}
+ #bmbox .bmn{font-size:15px!important;padding:9px 4px!important}
+ #bmbox .bmfb{font-size:24px;min-height:40px}
+ #bmbox .bmin input{font-size:22px!important;padding:18px!important}
+ #bmbox .bmin .b{padding:18px 26px;font-size:18px}
+ #bmbox .bmh{font-size:17px}
+ #bmbox .bmx{display:flex;gap:10px;margin:8px 0}
+ #bmbox .bmx span{flex:1;text-align:center;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:8px 4px;font-size:13px;color:var(--mu)}
+ #bmbox .bmx b{display:block;font-size:26px;color:var(--ac)}
+ #bmbox .bmkb{text-align:center;color:var(--mu);font-size:13px;margin-top:10px}
+ #bmbox kbd{background:var(--g);border:1px solid var(--bd);border-radius:6px;padding:2px 7px;font:700 12px system-ui;color:var(--tx)}
+}
+</style>
+<script>
+(function(){
+ /* 1. barre A-Z : plus de scrollIntoView qui peut faire défiler la page en boucle */
+ var si=Element.prototype.scrollIntoView;
+ Element.prototype.scrollIntoView=function(o){
+  try{var r=this.closest&&this.closest('#lxr');
+   if(r&&o&&o.inline==='center'){r.scrollLeft=this.offsetLeft-r.clientWidth/2+this.offsetWidth/2;return}}catch(e){}
+  return si.apply(this,arguments)};
+ /* 2. ne pas réécrire les grosses images de fond si elles n'ont pas changé */
+ try{var P=CSSStyleDeclaration.prototype,d=Object.getOwnPropertyDescriptor(P,'backgroundImage'),m=new WeakMap();
+  if(d&&d.set)Object.defineProperty(P,'backgroundImage',{configurable:true,enumerable:d.enumerable,get:d.get,
+   set:function(v){v=String(v);if(v.length>1500){if(m.get(this)===v)return;m.set(this,v)}else m.delete(this);d.set.call(this,v)}})}catch(e){}
 
+ /* 3. Bombardement : compteurs, plein écran, raccourcis */
+ var $b=function(i){return document.getElementById(i)};
+ function enhance(){
+  var l=$b('bm_l');if(!l||$b('bmx'))return;
+  document.querySelector('#bmbox .bmtm').insertAdjacentHTML('afterend','<div id="bmx" class="bmx"><span><b id="x_ok">0</b>BONNES</span><span><b id="x_ko">0</b>FAUSSES</span><span><b id="x_ps">0</b>PASSÉES</span><span><b id="x_st">0</b>SÉRIE 🔥</span><span><b id="x_ac">–</b>PRÉCISION</span></div>');
+  document.querySelector('#bmbox .bmtop').insertAdjacentHTML('beforeend','<button class="x" title="Plein écran (F)" onclick="BMX.fs()">⛶</button>');
+  document.querySelector('#bmbox .bmin').insertAdjacentHTML('afterend','<div class="bmkb"><kbd>Entrée</kbd> valider · <kbd>Tab</kbd> passer · <kbd>Échap</kbd> quitter · <kbd>F</kbd> plein écran</div>');
+  function upd(){
+   var N=[].slice.call(l.children).reverse(),ok=0,ko=0,ps=0,s=0;
+   for(var i=0;i<N.length;i++){var c=N[i].className;
+    if(/\bok\b/.test(c)){ok++;s++}else if(/\bko\b/.test(c)){ko++;s=0}else if(/\bps\b/.test(c))ps++;else break}
+   $b('x_ok').textContent=ok;$b('x_ko').textContent=ko;$b('x_ps').textContent=ps;$b('x_st').textContent=s;
+   $b('x_ac').textContent=ok+ko?Math.round(ok*100/(ok+ko))+'%':'–'}
+  new MutationObserver(upd).observe(l,{subtree:true,attributes:true,attributeFilter:['class']});
+ }
+ var bx=$b('bmbox');if(bx)new MutationObserver(enhance).observe(bx,{childList:true});
+ window.BMX={fs:function(){var d=document;try{d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen()}catch(e){}}};
+ document.addEventListener('keydown',function(e){
+  if(document.body.dataset.sec!=='bm'||!document.body.classList.contains('play'))return;
+  if(e.key==='Escape'){e.preventDefault();BMB.quit()}
+  else if(e.key==='Tab'){e.preventDefault();BMB.pass()}
+  else if((e.key==='f'||e.key==='F')&&e.target.tagName!=='INPUT'){BMX.fs()}
+  else if(e.key==='Enter'&&e.target.tagName!=='INPUT'){var a=$b('bm_a');if(a)a.focus()}
+ });
+ /* garde le champ de réponse actif sur ordinateur */
+ document.addEventListener('click',function(e){
+  if(innerWidth<900||!document.body.classList.contains('play')||document.body.dataset.sec!=='bm')return;
+  if(e.target.closest('button,select,a'))return;var a=$b('bm_a');if(a)a.focus()});
+})();
+</script>
   
 </body>
 </html>
