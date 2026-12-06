@@ -4486,6 +4486,30 @@ if(bar){const b=document.createElement('button');b.innerHTML='<i><b>💣</b></i>
 const st=$b('start');if(st)st.insertAdjacentHTML('beforeend','<button class="b" onclick="go(\'bm\')">💣 Bombardement (QPS)</button>');
 })();
 </script>
+<!-- ===== MODE LÉGER ORDINATEUR : à coller dans index.html, tout à la FIN, juste avant </body> (après le Bombardement) ===== -->
+<style id="lite">
+@media (min-width:900px){
+ /* plus d'animations, d'ombres, de flous ni de dégradés fixes : tout ça pèse lourd sur un portable */
+ *,*::before,*::after{animation:none!important;transition:none!important;text-shadow:none!important}
+ body{background:var(--bg)!important}
+ .c,.term,.stats,.tile,.shb,.cb,#mp,#mbb,#selbar,#toast,.fab{box-shadow:none!important}
+ header,nav,.lsb,.seg,.lt,.shb,.sh,#selbar,#mpn,.hs input,.cb,#toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ nav button .i,#sc5 i{filter:none!important}
+ /* le lexique redevient une simple liste (comme sur téléphone) et plus de rendu différé */
+ #list,#qxlist{display:block!important}
+ .term,#qxlist>.c{content-visibility:visible!important;contain-intrinsic-size:auto!important}
+ #home.on{display:flex!important;flex-direction:column}
+ #home>.cover,#home>.prof{display:none}
+}
+</style>
+<script>
+(function(){
+ /* empêche la copie automatique lourde (toutes les données copiées 6 s après l'ouverture) */
+ try{RAW.s.call(localStorage,'cnh_lastauto',String(Date.now()))}catch(e){}
+ /* désactive le mode projection s'il était resté actif (zoom lourd) */
+ try{RAW.s.call(localStorage,'cnh_proj','0');document.body.classList.remove('proj')}catch(e){}
+})();
+</script>
 
   
 </body>
