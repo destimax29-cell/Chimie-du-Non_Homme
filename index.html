@@ -1715,7 +1715,7 @@ function hl(t,q){
   let o='',p=0,i;while((i=f.indexOf(k,p))>=0){o+=E(t.slice(p,i))+'<mark>'+E(t.slice(i,i+k.length))+'</mark>';p=i+k.length}
   return o+E(t.slice(p));
 }
-let SEL=new Set(),SM=0,FL='all',LP=0;
+let LIM=120,SEL=new Set(),SM=0,FL='all',LP=0;
 const sid=e=>(e.b||e.t)+'§'+e.d;
 let FS=new Set();const FV=()=>new Set(rd('cnhfav','[]')),fkey=e=>norm((e.b||e.t).split('|')[0]);
 function cardH(e,i,q){
@@ -1734,20 +1734,23 @@ function draw(){if(FL==='trash')return drawTrash();
   {const x=$('lxc');if(x)x.style.display=q?'block':'none'}$('n').textContent=qn?L.length+' résultat(s)':(FL==='all'?T:L.length+' / '+T)+' termes';
   $('lxb').innerHTML=(!qn&&ret)?`<div class="ret"><span>📍 Tu parcours le lexique</span><button onclick="LEXV.back()">↩ Retour à « ${E(ret)} »</button></div>`:'';
   let h='',c='';const ls=[];
-  L.forEach((e,i)=>{
+  L.slice(0,LIM).forEach((e,i)=>{
     if(!qn){const l=(norm(e.t.split('|')[0])[0]||'#').toUpperCase();if(l!==c){c=l;ls.push(l);h+=`<div class="lt" id="lxL_${l}" data-l="${l}">${l}</div>`}}
     h+=cardH(e,i,qn?q:'');
   });
   $('list').innerHTML=h||(qn?`<div class="c" style="text-align:center"><p>Aucun résultat pour « ${E(q)} »</p><button class="b" onclick="LEXV.addq()">➕ Créer ce terme</button></div>`:'<div class="c" style="text-align:center"><small>Rien à afficher ici pour l\'instant.</small></div>');
-  $('lxr').innerHTML=qn?'':ls.map(l=>`<button data-l="${l}" onclick="LEXV.jl('${l}')">${l}</button>`).join('');
+  const ls2=[...new Set(L.map(e=>(norm(e.t.split('|')[0])[0]||'#').toUpperCase()))];
+  if(L.length>LIM)h+=`<div class="c" style="text-align:center"><small>${LIM} / ${L.length} affichés</small><br><button class="b" onclick="LEXV.more()">Afficher plus</button></div>`;
+  $('list').innerHTML=h||(qn?`<div class="c" style="text-align:center"><p>Aucun résultat pour « ${E(q)} »</p><button class="b" onclick="LEXV.addq()">➕ Créer ce terme</button></div>`:'<div class="c" style="text-align:center"><small>Rien à afficher ici pour l\'instant.</small></div>');
+  $('lxr').innerHTML=qn?'':ls2.map(l=>`<button data-l="${l}" onclick="LEXV.jl('${l}')">${l}</button>`).join('');
   $('lxr').style.display=qn?'none':'flex';
 }
 const r0=render;render=function(){r0();draw()};
-$('s').oninput=()=>{ret='';draw();if($('s').value.trim())$('list').scrollIntoView({block:'start'})};
+$('s').oninput=()=>{LIM=120;ret='';draw();if($('s').value.trim())$('list').scrollIntoView({block:'start'})};
 let raf=0;addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;
   if(!lex.classList.contains('on')||$('s').value.trim())return;let cur='';
   document.querySelectorAll('#list .lt').forEach(h=>{if(h.getBoundingClientRect().top<190)cur=h.dataset.l});
-  document.querySelectorAll('#lxr button').forEach(b=>{const on=b.dataset.l===cur;if(on!==b.classList.contains('on')){b.classList.toggle('on',on);if(on)b.scrollIntoView({inline:'center',block:'nearest'})}})})},{passive:true});
+  document.querySelectorAll('#lxr button').forEach(b=>{const on=b.dataset.l===cur;if(on!==b.classList.contains('on')){b.classList.toggle('on',on);if(on){const rl=$('lxr');rl.scrollLeft=b.offsetLeft-rl.clientWidth/2+b.offsetWidth/2}}})})},{passive:true});
 
 /* fenêtre d'édition */
 const sh=document.createElement('div');sh.className='sh';sh.id='sh';
@@ -1781,12 +1784,12 @@ window.LEXV={
     LEXV.no();render();home();
   },
   loc(i){
-    const e=LS[i];ret=$('s').value.trim();$('s').value='';draw();
+    LIM=1e9;const e=LS[i];ret=$('s').value.trim();$('s').value='';draw();
     const j=LS.findIndex(x=>x===e||(x.t===e.t&&x.d===e.d)),el=$('lx'+j);
     if(el){el.scrollIntoView({block:'center'});el.classList.add('fl')}
   },
   back(){$('s').value=ret;ret='';draw();$('list').scrollIntoView({block:'start'})},
-  jl(l){const el=$('lxL_'+l);if(el)el.scrollIntoView({block:'start'})},
+  jl(l){let el=$('lxL_'+l);if(!el){LIM=1e9;draw();el=$('lxL_'+l)}if(el)el.scrollIntoView({block:'start'})},
   search(q){go('lex');$('s').value=q;ret='';draw();window.scrollTo(0,0)}
 };
 const fab=document.createElement('button');fab.className='fab';fab.textContent='＋';fab.setAttribute('aria-label','Nouveau terme');fab.onclick=LEXV.add;document.body.appendChild(fab);
@@ -1901,9 +1904,10 @@ Object.assign(LEXV,{
   tgs(){LEXV.sm(!SM)},
   all(){const a=SEL.size<LS.length;SEL.clear();LS.forEach((e,i)=>{if(a)SEL.add(sid(e));const el=$('lx'+i);if(el)el.classList.toggle('sel',a)});selc()},
   bulk(){const L=LS.filter(e=>SEL.has(sid(e)));if(!L.length)return;if(!confirm('Supprimer '+L.length+' terme'+(L.length>1?'s':'')+' ?'))return;L.forEach(removeEntry);LEXV.sm(0);render();home()},
-  search(q){FL='all';$('lxf').value='all';go('lex');$('s').value=q;ret='';draw();window.scrollTo(0,0)}
+  more(){LIM+=150;draw()},
+  search(q){LIM=120;FL='all';$('lxf').value='all';go('lex');$('s').value=q;ret='';draw();window.scrollTo(0,0)}
 });
-$('lxf').onchange=function(){FL=this.value;ret='';draw()};
+$('lxf').onchange=function(){LIM=120;FL=this.value;ret='';draw()};
 lex.addEventListener('touchstart',e=>{const c=e.target.closest('.term');LP=0;if(!c||SM)return;lp=setTimeout(()=>{LEXV.sm(1);const t=LS[+c.id.slice(2)];if(t){SEL.add(sid(t));c.classList.add('sel');selc()}LP=1;try{buzz(30)}catch(x){}},500)},{passive:true});
 let lp;['touchend','touchmove','touchcancel'].forEach(v=>lex.addEventListener(v,()=>clearTimeout(lp),{passive:true}));
 const h6=home;home=function(){h6();const h=document.querySelector('#home .prof h1'),n=new Date().getHours();if(h&&h.firstChild&&h.firstChild.nodeType===3)h.firstChild.textContent=(n<5||n>=18?'Bonsoir ':'Bonjour ')};
@@ -4352,17 +4356,25 @@ function begin(P,lab){
  const s=ST,qt=$b('bm_qt');qt.textContent='Prêt ?';let c=4;
  s.cd=setInterval(()=>{if(ST!==s)return clearInterval(s.cd);c--;if(c>0){qt.textContent=c;try{tone(660,.12,'sine',.25)}catch(e){}}else{clearInterval(s.cd);run()}},900);
 }
+function tickFn(){
+ const s=ST;if(!s||s.paused||s.fin)return;
+ s.left--;const t=$b('bm_tm'),b=$b('bm_bar');
+ if(t){t.textContent=Math.max(0,s.left);t.className=s.left<=10?'low':''}
+ if(b)b.style.width=Math.max(0,s.left*100/s.dur)+'%';
+ if(s.left<=5&&s.left>0){try{tone(880,.1,'sine',.25)}catch(e){}}
+ if(s.left<=0)finish();
+}
 function run(){
  const s=ST;if(!s)return;s.on=true;
  try{tone(990,.25,'sine',.3)}catch(e){}
- s.tick=setInterval(()=>{
-  s.left--;const t=$b('bm_tm'),b=$b('bm_bar');
-  if(t){t.textContent=Math.max(0,s.left);t.className=s.left<=10?'low':''}
-  if(b)b.style.width=Math.max(0,s.left*100/s.dur)+'%';
-  if(s.left<=5&&s.left>0){try{tone(880,.1,'sine',.25)}catch(e){}}
-  if(s.left<=0)finish();
- },1000);
+ s.tick=setInterval(tickFn,1000);
  nextQ();
+}
+function pause(){
+ const s=ST;if(!s||!s.on||s.fin)return;
+ if(s.paused){s.paused=false;const p=$b('bmpz');if(p)p.remove();s.tick=setInterval(tickFn,1000);if(s.micWant)startMic();const a=$b('bm_a');if(a)a.focus()}
+ else{s.paused=true;clearInterval(s.tick);stopMic(true);try{speechSynthesis.cancel()}catch(e){}
+  $b('bmbox').insertAdjacentHTML('beforeend','<div id="bmpz" class="bmpz"><div><b>⏸ PAUSE</b><small>Le chrono est arrêté</small><button class="b" onclick="BMB.pause()">▶ Reprendre</button><button class="b g" onclick="BMB.quit()">✕ Quitter la partie</button></div></div>')}
 }
 function nextQ(){
  const s=ST;if(!s||s.fin)return;
@@ -4376,7 +4388,7 @@ function nextQ(){
  if(M.tts){const tk=++s.tk;s.mp=true;stopMic(true);speak(e.q,()=>{if(ST===s&&tk===s.tk&&!s.fin){s.mp=false;startMic()}})}
 }
 function grade(kind,given){
- const s=ST;if(!s||!s.on||s.fin)return;
+ const s=ST;if(!s||!s.on||s.fin||s.paused)return;
  const e=s.cur,n=s.n,first=variants(e.a)[0]||e.a;
  s.log.push({n:n,e:e,kind:kind,given:given||''});
  if(kind==='ok')s.score+=5;
@@ -4413,8 +4425,8 @@ function startMic(){
    else if(quick(alts)){used=i;voice(alts,false)}
   }
  };
- r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){s.micWant=false;fb('<span class="ko">Micro refusé : autorise-le dans les réglages du navigateur.</span>');setMicUI(0)}};
- r.onend=()=>{setMicUI(0);if(ST===s&&s.reco===r&&s.micWant&&!s.mp&&!s.fin)setTimeout(startMic,250)};
+ r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){s.micWant=false;fb('<span class="ko">Micro refusé : autorise-le dans les réglages du navigateur.</span>');setMicUI(0)}else if(e.error==='network'){s.micWant=false;fb('<span class="ko">Reconnaissance vocale hors-ligne : réponds au clavier.</span>');setMicUI(0)}};
+ r.onend=()=>{setMicUI(0);if(ST===s&&s.reco===r&&s.micWant&&!s.mp&&!s.fin&&!s.paused)setTimeout(startMic,700)};
  s.reco=r;try{r.start()}catch(e){}
 }
 function stopMic(silent){
@@ -4470,11 +4482,12 @@ window.BMB={
  },
  quit(){abort();menu()},
  sub(){
-  const s=ST;if(!s||!s.on)return;const i=$b('bm_a'),v=i.value.trim();if(!v)return;
+  const s=ST;if(!s||!s.on||s.paused)return;const i=$b('bm_a'),v=i.value.trim();if(!v)return;
   if(/^(passe|passer|suivant)$/.test(fold(v).replace(/[^a-z]/g,'')))return grade('ps');
   grade(okAns(v,s.cur.a)?'ok':'ko',v);
  },
- pass(){const s=ST;if(s&&s.on)grade('ps')},
+ pass(){const s=ST;if(s&&s.on&&!s.paused)grade('ps')},
+ pause:pause,
  mt(){const s=ST;if(!s)return;if(!HASSR())return fb('<span class="ko">Micro indisponible sur ce navigateur.</span>');s.micWant=!s.micWant;if(s.micWant){s.mp=false;startMic()}else stopMic()}
 };
 
@@ -4510,75 +4523,67 @@ const st=$b('start');if(st)st.insertAdjacentHTML('beforeend','<button class="b" 
  try{RAW.s.call(localStorage,'cnh_proj','0');document.body.classList.remove('proj')}catch(e){}
 })();
 </script>
-<style id="perf2">
+
+  
+<style id="qg-fix">
+.bmpz{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;text-align:center}
+.bmpz>div{background:var(--card);border:2px solid var(--ac);border-radius:28px;padding:34px 44px;min-width:300px}
+.bmpz b{display:block;font-size:34px;color:var(--ac)}.bmpz small{display:block;margin:6px 0 18px;color:var(--mu)}.bmpz .b{display:block;width:100%;margin:6px 0}
+#bmbox .bmx{display:flex;gap:8px;margin:8px 0}
+#bmbox .bmx span{flex:1;text-align:center;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:8px 4px;font-size:11px;letter-spacing:.08em;color:var(--mu)}
+#bmbox .bmx b{display:block;font-size:24px;color:var(--ac)}
+#bmbox .bmkb{text-align:center;color:var(--mu);font-size:12px;margin-top:10px}
+#bmbox kbd{background:var(--g);border:1px solid var(--bd);border-radius:6px;padding:2px 7px;font:700 12px system-ui;color:var(--tx)}
 @media (min-width:900px){
- .term{content-visibility:auto!important;contain-intrinsic-size:auto 120px!important;contain:layout style}
- #qxlist>.c{content-visibility:auto!important;contain-intrinsic-size:auto 170px!important}
  #bmbox{max-width:1180px!important}
- #bmbox .bmtop{gap:14px}
  #bmbox .bmcat{font-size:17px;letter-spacing:.08em;text-transform:uppercase}
- #bmbox .bmsc b{font-size:48px}
- #bmbox .bmtm b{font-size:72px}
- #bmbox .bmtm .bar{height:12px}
+ #bmbox .bmsc b{font-size:48px}#bmbox .bmtm b{font-size:72px}#bmbox .bmtm .bar{height:12px}
  #bmbox .bmw{height:min(58vh,560px)!important;gap:18px}
  #bmbox .bmq{padding:36px 48px;border-radius:44px 16px 44px 16px}
  #bmbox .bmqt.l{font-size:46px}#bmbox .bmqt.m{font-size:36px}#bmbox .bmqt.s{font-size:27px}
- #bmbox .bml{width:210px!important;padding:10px 0}
- #bmbox .bmn{font-size:15px!important;padding:9px 4px!important}
+ #bmbox .bml{width:210px!important}#bmbox .bmn{font-size:15px!important;padding:9px 4px!important}
  #bmbox .bmfb{font-size:24px;min-height:40px}
  #bmbox .bmin input{font-size:22px!important;padding:18px!important}
  #bmbox .bmin .b{padding:18px 26px;font-size:18px}
- #bmbox .bmh{font-size:17px}
- #bmbox .bmx{display:flex;gap:10px;margin:8px 0}
- #bmbox .bmx span{flex:1;text-align:center;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:8px 4px;font-size:13px;color:var(--mu)}
- #bmbox .bmx b{display:block;font-size:26px;color:var(--ac)}
- #bmbox .bmkb{text-align:center;color:var(--mu);font-size:13px;margin-top:10px}
- #bmbox kbd{background:var(--g);border:1px solid var(--bd);border-radius:6px;padding:2px 7px;font:700 12px system-ui;color:var(--tx)}
+ #bmbox .bmx span{font-size:13px}#bmbox .bmx b{font-size:28px}
 }
 </style>
 <script>
 (function(){
- /* 1. barre A-Z : plus de scrollIntoView qui peut faire défiler la page en boucle */
- var si=Element.prototype.scrollIntoView;
- Element.prototype.scrollIntoView=function(o){
-  try{var r=this.closest&&this.closest('#lxr');
-   if(r&&o&&o.inline==='center'){r.scrollLeft=this.offsetLeft-r.clientWidth/2+this.offsetWidth/2;return}}catch(e){}
-  return si.apply(this,arguments)};
- /* 2. ne pas réécrire les grosses images de fond si elles n'ont pas changé */
+ /* ne pas réécrire les grosses images de fond (cover/avatar) si elles n'ont pas changé */
  try{var P=CSSStyleDeclaration.prototype,d=Object.getOwnPropertyDescriptor(P,'backgroundImage'),m=new WeakMap();
-  if(d&&d.set)Object.defineProperty(P,'backgroundImage',{configurable:true,enumerable:d.enumerable,get:d.get,
-   set:function(v){v=String(v);if(v.length>1500){if(m.get(this)===v)return;m.set(this,v)}else m.delete(this);d.set.call(this,v)}})}catch(e){}
-
- /* 3. Bombardement : compteurs, plein écran, raccourcis */
+  if(d&&d.set)Object.defineProperty(P,'backgroundImage',{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){v=String(v);if(v.length>1500){if(m.get(this)===v)return;m.set(this,v)}else m.delete(this);d.set.call(this,v)}})}catch(e){}
  var $b=function(i){return document.getElementById(i)};
  function enhance(){
   var l=$b('bm_l');if(!l||$b('bmx'))return;
   document.querySelector('#bmbox .bmtm').insertAdjacentHTML('afterend','<div id="bmx" class="bmx"><span><b id="x_ok">0</b>BONNES</span><span><b id="x_ko">0</b>FAUSSES</span><span><b id="x_ps">0</b>PASSÉES</span><span><b id="x_st">0</b>SÉRIE 🔥</span><span><b id="x_ac">–</b>PRÉCISION</span></div>');
-  document.querySelector('#bmbox .bmtop').insertAdjacentHTML('beforeend','<button class="x" title="Plein écran (F)" onclick="BMX.fs()">⛶</button>');
-  document.querySelector('#bmbox .bmin').insertAdjacentHTML('afterend','<div class="bmkb"><kbd>Entrée</kbd> valider · <kbd>Tab</kbd> passer · <kbd>Échap</kbd> quitter · <kbd>F</kbd> plein écran</div>');
-  function upd(){
+  var tp=document.querySelector('#bmbox .bmtop');
+  tp.insertAdjacentHTML('beforeend','<button class="x" title="Pause (Échap)" onclick="BMB.pause()">⏸</button><button class="x" title="Plein écran (F)" onclick="BMX.fs()">⛶</button>');
+  document.querySelector('#bmbox .bmin').insertAdjacentHTML('afterend','<div class="bmkb"><kbd>Entrée</kbd> valider · <kbd>Tab</kbd> passer · <kbd>Échap</kbd> pause · <kbd>F</kbd> plein écran</div>');
+  new MutationObserver(function(){
    var N=[].slice.call(l.children).reverse(),ok=0,ko=0,ps=0,s=0;
-   for(var i=0;i<N.length;i++){var c=N[i].className;
-    if(/\bok\b/.test(c)){ok++;s++}else if(/\bko\b/.test(c)){ko++;s=0}else if(/\bps\b/.test(c))ps++;else break}
-   $b('x_ok').textContent=ok;$b('x_ko').textContent=ko;$b('x_ps').textContent=ps;$b('x_st').textContent=s;
-   $b('x_ac').textContent=ok+ko?Math.round(ok*100/(ok+ko))+'%':'–'}
-  new MutationObserver(upd).observe(l,{subtree:true,attributes:true,attributeFilter:['class']});
+   for(var i=0;i<N.length;i++){var c=N[i].className;if(/\bok\b/.test(c)){ok++;s++}else if(/\bko\b/.test(c)){ko++;s=0}else if(/\bps\b/.test(c))ps++;else break}
+   $b('x_ok').textContent=ok;$b('x_ko').textContent=ko;$b('x_ps').textContent=ps;$b('x_st').textContent=s;$b('x_ac').textContent=ok+ko?Math.round(ok*100/(ok+ko))+'%':'–'
+  }).observe(l,{subtree:true,attributes:true,attributeFilter:['class']});
  }
  var bx=$b('bmbox');if(bx)new MutationObserver(enhance).observe(bx,{childList:true});
  window.BMX={fs:function(){var d=document;try{d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen()}catch(e){}}};
  document.addEventListener('keydown',function(e){
-  if(document.body.dataset.sec!=='bm'||!document.body.classList.contains('play'))return;
-  if(e.key==='Escape'){e.preventDefault();BMB.quit()}
-  else if(e.key==='Tab'){e.preventDefault();BMB.pass()}
-  else if((e.key==='f'||e.key==='F')&&e.target.tagName!=='INPUT'){BMX.fs()}
+  var play=document.body.classList.contains('play'),sec=document.body.dataset.sec;
+  if(e.key==='Escape'){
+   var ov=document.querySelector('.sh.on');if(ov){ov.classList.remove('on');return}
+   if(play&&sec==='bm'){e.preventDefault();BMB.pause();return}
+   if(play){try{quit()}catch(x){}}
+   return}
+  if(!play||sec!=='bm')return;
+  if(e.key==='Tab'){e.preventDefault();BMB.pass()}
+  else if((e.key==='f'||e.key==='F')&&e.target.tagName!=='INPUT')BMX.fs();
   else if(e.key==='Enter'&&e.target.tagName!=='INPUT'){var a=$b('bm_a');if(a)a.focus()}
  });
- /* garde le champ de réponse actif sur ordinateur */
  document.addEventListener('click',function(e){
   if(innerWidth<900||!document.body.classList.contains('play')||document.body.dataset.sec!=='bm')return;
-  if(e.target.closest('button,select,a'))return;var a=$b('bm_a');if(a)a.focus()});
+  if(e.target.closest('button,select,a,#bmpz'))return;var a=$b('bm_a');if(a)a.focus()});
 })();
 </script>
-  
 </body>
 </html>
