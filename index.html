@@ -4152,6 +4152,341 @@ render();home();
   if(o)BK.open=function(){o.apply(BK,arguments);setTimeout(paint,150)};
 })();
 </script>
+
+<!-- ===== BOMBARDEMENT (catégorie F du QPS) : À COLLER dans index.html, juste AVANT la dernière ligne </body> ===== -->
+<style>
+#bm .bmcats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+#bm .bmc{border:2px solid transparent;background:var(--card);border-radius:18px;padding:12px;text-align:left;color:var(--tx);display:flex;flex-direction:column;gap:2px;font-family:inherit}
+#bm .bmc.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,var(--card))}
+#bm .bmc i{font-style:normal;font-size:26px}#bm .bmc b{font-size:15px}#bm .bmc small{font-size:12px}
+#bm .bmchip{display:inline-block;padding:5px 11px;border-radius:999px;border:1px solid var(--bd);background:var(--g);color:var(--tx);font-weight:800;font-size:12px;margin:2px;font-family:inherit}
+#bm .bmchip.on{background:var(--ac);color:#04251c;border-color:var(--ac)}
+#bm .bmsb{display:inline-block;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin:3px 4px 0 0}
+#bm .bmmiss{display:block;margin-top:8px;color:var(--er);font-size:13px}
+#bmbox .bmtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0}
+#bmbox .bmcat{flex:1;text-align:center;font-weight:800;font-size:14px;color:var(--mu);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bmbox .bmsc{text-align:right}#bmbox .bmsc b{display:block;font-size:34px;line-height:1;color:var(--ac)}#bmbox .bmsc small{font-size:10px;letter-spacing:.14em}
+#bmbox .bmtm{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:6px 0}
+#bmbox .bmtm b{font-size:44px;line-height:1;color:var(--ac)}#bmbox .bmtm b.low{color:var(--er)}
+#bmbox .bmtm .bar{flex:1 1 100%;margin-top:4px}
+#bmbox .bmw{display:flex;gap:10px;align-items:stretch;height:min(54vh,430px);margin:10px 0}
+#bmbox .bmq{flex:1;min-width:0;border:2px solid color-mix(in srgb,var(--ac) 55%,transparent);border-radius:30px 12px 30px 12px;background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 14%,var(--card)),var(--card));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px 14px;box-shadow:0 0 30px color-mix(in srgb,var(--ac) 20%,transparent);overflow:auto}
+#bmbox .bmqt{font-weight:700;line-height:1.4;margin-top:8px;word-break:break-word}
+#bmbox .bmqt.l{font-size:25px}#bmbox .bmqt.m{font-size:20px}#bmbox .bmqt.s{font-size:16px}
+#bmbox .bml{width:92px;flex:none;overflow-y:auto;scrollbar-width:none;position:relative;background:var(--card);border-radius:18px;padding:6px 0}
+#bmbox .bml::-webkit-scrollbar{display:none}
+#bmbox .bmn{margin:4px 6px;padding:6px 2px;border-radius:999px;font-size:11px;font-weight:700;text-align:center;color:var(--mu);background:var(--g);white-space:nowrap;transition:transform .2s}
+#bmbox .bmn.cur{background:var(--ac);color:#04251c;transform:scale(1.1);box-shadow:0 0 0 2px var(--ac)}
+#bmbox .bmn.ok{background:color-mix(in srgb,#2ecc71 30%,transparent);color:#2ecc71}
+#bmbox .bmn.ko{background:color-mix(in srgb,var(--er) 28%,transparent);color:var(--er)}
+#bmbox .bmn.ps{opacity:.5;text-decoration:line-through}
+#bmbox .bmfb{min-height:30px;text-align:center;font-weight:700;margin:2px 0}
+#bmbox .bmin{display:flex;gap:8px;align-items:center}
+#bmbox .bmin input{flex:1;margin:0;min-width:0}
+#bmbox .bmin .mic{width:60px;height:60px;font-size:26px;flex:none}
+#bmbox .bmin .b{margin:0;flex:none;padding:13px 14px}
+#bmbox .bmh{min-height:22px;text-align:center;color:var(--mu);font-style:italic;font-size:14px;margin-top:6px}
+#bmbox .rcp{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:14px}
+#bmbox .rcp>b{flex:none;width:34px;color:var(--mu)}
+@media (min-width:900px){
+ #bm .bmcats{grid-template-columns:repeat(3,1fr)}
+ #bmbox{max-width:980px;margin-left:auto;margin-right:auto}
+ #bmbox .bmw{height:480px}#bmbox .bml{width:160px}#bmbox .bmn{font-size:14px;padding:8px 2px}
+ #bmbox .bmqt.l{font-size:40px}#bmbox .bmqt.m{font-size:32px}#bmbox .bmqt.s{font-size:24px}
+ #bmbox .bmtm b{font-size:56px}
+}
+</style>
+<script>
+(function(){
+const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $b=id=>document.getElementById(id);
+const G=k=>{try{return RAW.g.call(localStorage,k)}catch(e){return null}};
+const W=(k,v)=>{try{RAW.s.call(localStorage,k,JSON.stringify(v))}catch(e){}};
+const J=(k,d)=>{try{const v=JSON.parse(G(k));return v==null?d:v}catch(e){return d}};
+const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const toks=s=>fold(s).split(/[^a-z0-9]+/).filter(Boolean);
+const SS='⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉',SSR=new RegExp('['+SS+']','g');
+const nz=s=>norm(String(s==null?'':s).replace(SSR,c=>String(SS.indexOf(c)%10)));
+const variants=a=>String(a||'').split('|').map(x=>x.trim()).filter(Boolean);
+const lev=(a,b)=>{const m=[];let i,j;for(i=0;i<=b.length;i++)m[i]=i;for(i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]};
+const pk=s=>norm(s).replace(/ph/g,'f').replace(/eau|au/g,'o').replace(/ai|ei/g,'e').replace(/qu|ck|q/g,'k').replace(/c(?=[aouklrt])/g,'k').replace(/c/g,'s').replace(/y/g,'i').replace(/w/g,'v').replace(/h/g,'').replace(/z/g,'s').replace(/(.)\1+/g,'$1').replace(/^(.{3,}?)[sxtdp]+$/,'$1').replace(/^(.{3,})e$/,'$1').replace(/^(.{3,}?)[sxtdp]+$/,'$1');
+const strip=a=>String(a).replace(/^\s*(c['’]?est|je dis|la réponse est|réponse)\s+(un |une |le |la |l')?/i,'');
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0,t=a[i];a[i]=a[j];a[j]=t}return a};
+const HASSR=()=>typeof SR!=='undefined'&&!!SR;
+
+/* ---------- catégories du protocole QPS (bombardement : A, B, C, E) ---------- */
+const ORDER=['A','B','C','E'];
+const CATS={
+ A:{n:'Lettres',e:'📚',kw:['lettre','litterature','francais','grammaire','philo','linguist','stylist','langue','anglais','espagnol','creole','theatre','poesie','conjugaison','vocabulaire','orthograph'],want:[['Littérature','litter'],['Grammaire','gramm'],['Philosophie','philo'],['Langues','langue']]},
+ B:{n:'Sciences & Technologies',e:'🔬',kw:['math','physique','chim','econom','techno','informat','algebre','geometrie','statist','mecanique','electr','comptab','calcul'],want:[['Maths','math'],['Physique','physique'],['Chimie','chim'],['Économie','econom'],['Informatique','informat']]},
+ C:{n:'SVT, Géo & Histoire',e:'🌍',kw:['svt','biolog','anatom','zoolog','botan','geograph','histoire','geolog','environ','amenag','ecolog','physiolog'],want:[['Biologie','biolog'],['Géographie','geograph'],['Histoire','histoire'],['Géologie','geolog']]},
+ E:{n:'Questions diverses',e:'🎲',kw:['actual','geopolit','musique','cinema','sport','droit','culture','divers','politique','art','religion','media','societe','general'],want:[['Actualités','actual'],['Géopolitique','geopolit'],['Musique','musique'],['Cinéma','cinema'],['Sport','sport'],['Droit','droit']]}
+};
+function subs(){const U=J('cnhsubjs',[]);return [{id:'chimie',icon:'⚗️',name:'Chimie'},{id:'physique',icon:'⚛️',name:'Physique'}].concat(Array.isArray(U)?U.filter(x=>x&&x.id):[])}
+const autoCats=s=>{const t=toks(s.name);return ORDER.filter(c=>CATS[c].kw.some(k=>t.some(w=>w.indexOf(k)===0)))};
+const catsOf=s=>{const m=J('cnh_bmmap',{});return Array.isArray(m[s.id])?m[s.id]:autoCats(s)};
+
+/* ---------- lecture des lexiques et des questionnaires de toutes les matières ---------- */
+function load(){
+ const Q=J('cnh_qa',[]),out=[];
+ subs().forEach(s=>{
+  const P=s.id==='chimie'?'':s.id+'_',cu=J(P+'cnh',[]),ov=J(P+'cnhov',{}),dl=J(P+'cnhdel',[]),base=(typeof BASES!=='undefined'&&BASES[s.id])||'',L=[];
+  base.split('\n').forEach(l=>{const e=parse(l);if(!e||!e.t||!e.d||dl.indexOf(e.t)>-1)return;const o=ov[e.t];L.push(o?Object.assign({},e,o):e)});
+  (Array.isArray(cu)?cu:[]).forEach(e=>{if(e&&e.t&&e.d)L.push(e)});
+  const ents=L.map(e=>({q:e.d,a:e.t,k:'lex',m:s.id}));
+  (Array.isArray(Q)?Q:[]).forEach(x=>{if(x&&x.m===s.id&&x.q&&x.a)ents.push({q:x.q,a:x.a,k:'qa',m:s.id,x:x.x||''})});
+  out.push({s:s,e:ents,c:catsOf(s)});
+ });
+ return out;
+}
+
+const DEF={cat:'B',dur:60,max:200,tts:false,mic:true,strict:false,cus:[]};
+let M=Object.assign({},DEF,J('cnh_bmset',{}));
+const sv=()=>W('cnh_bmset',M);
+const okq=e=>{const v=variants(e.a)[0]||'';if(!v||v.length>50||v.split(/\s+/).length>6)return false;if(e.k==='lex'&&M.max&&e.q.length>M.max)return false;return true};
+function pickFor(D,sel){
+ let ids;
+ if(sel==='CUS')ids=M.cus||[];else if(sel==='MIX')ids=D.filter(d=>d.c.length).map(d=>d.s.id);else ids=D.filter(d=>d.c.indexOf(sel)>-1).map(d=>d.s.id);
+ const seen=new Set(),out=[];
+ D.forEach(d=>{if(ids.indexOf(d.s.id)<0)return;d.e.forEach(e=>{if(!okq(e))return;const k=e.k+'#'+nz(e.q)+'#'+nz(e.a);if(seen.has(k))return;seen.add(k);out.push(e)})});
+ return out;
+}
+const catLabel=c=>CATS[c]?'Catégorie '+c+' · '+CATS[c].n:c==='MIX'?'Mixte A · B · C · E':'Matières choisies';
+
+/* ---------- vérification des réponses ---------- */
+function okAns(inp,a){
+ const b=nz(strip(inp));if(!b)return false;
+ return variants(a).some(x=>{const n=nz(x);if(!n)return false;if(n===b)return true;const t=n.length>=14?2:n.length>=7?1:0;return t>0&&Math.abs(n.length-b.length)<=t&&lev(n,b)<=t});
+}
+function vmatch(alts,term,oth){
+ const V=variants(term),vn=V.map(nz),vp=V.map(pk);
+ for(let i=0;i<alts.length;i++){
+  const s=strip(alts[i]),n=nz(s);if(!n)continue;
+  if(vn.indexOf(n)>-1)return true;
+  const other=oth.some(o=>o.n===n&&vn.indexOf(o.n)<0);if(other)continue;
+  if(vn.some(v=>v.length>=5&&n.indexOf(v)>-1))return true;
+  const p=pk(s),th=p.length>=9?2:p.length>=4?1:0;if(!th&&vp.indexOf(p)<0)continue;
+  const d=Math.min.apply(null,vp.map(v=>lev(p,v)));
+  if(d>th)continue;
+  let best=99;for(let j=0;j<oth.length;j++){if(vn.indexOf(oth[j].n)>-1)continue;const x=lev(p,oth[j].p);if(x<best){best=x;if(best<d)break}}
+  if(d<=best)return true;
+ }
+ return false;
+}
+
+/* ---------- synthèse vocale (met le micro en pause pendant la lecture) ---------- */
+function speak(t,done){
+ try{
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(spoken(t));u.lang='fr-FR';
+  const v=(typeof voices!=='undefined'&&voices.find(x=>x.name===cfg.voice))||(typeof voices!=='undefined'&&voices[0]);
+  if(v){u.voice=v;u.lang=v.lang}u.rate=cfg.rate||.9;
+  let d=0;const f=()=>{if(!d){d=1;if(done)done()}};u.onend=f;u.onerror=f;speechSynthesis.speak(u);
+ }catch(e){if(done)done()}
+}
+let nt;function note(m){let t=$b('bmnote');if(!t){t=document.createElement('div');t.id='bmnote';t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:210;background:var(--tx);color:var(--bg);padding:12px 16px;border-radius:14px;font-weight:700;font-size:14px;max-width:90%';document.body.appendChild(t)}t.textContent=m;t.style.display='block';clearTimeout(nt);nt=setTimeout(()=>{t.style.display='none'},2800)}
+
+/* ---------- menu ---------- */
+let ST=null,LAST=null,LASTLOG=null,mapOpen=false;
+function infoH(D){
+ const c=M.cat;
+ if(c==='CUS')return '<div class="c"><b>🧩 Choisis les matières</b>'+D.map(d=>'<label class="c ck"><input type="checkbox" '+(M.cus.indexOf(d.s.id)>-1?'checked':'')+' onchange="BMB.cs(\''+d.s.id+'\',this.checked)"><span>'+E(d.s.icon)+' <b style="color:var(--tx)">'+E(d.s.name)+'</b> <small>'+d.e.filter(okq).length+' questions</small></span></label>').join('')+'</div>';
+ const ds=c==='MIX'?D.filter(d=>d.c.length):D.filter(d=>d.c.indexOf(c)>-1);
+ let miss=[];
+ (c==='MIX'?ORDER:[c]).forEach(k=>CATS[k].want.forEach(w=>{if(!D.some(d=>toks(d.s.name).some(t=>t.indexOf(w[1])===0)))miss.push(w[0])}));
+ let h='<div class="c"><b>'+E(catLabel(c))+'</b><small style="display:block;margin:4px 0 6px">Les questions sont tirées automatiquement de ces matières :</small>';
+ h+=ds.length?ds.map(d=>'<span class="bmsb">'+E(d.s.icon)+' '+E(d.s.name)+' · '+d.e.filter(okq).length+'</span>').join(''):'<small>Aucune matière classée ici. Utilise « Classer mes matières » plus bas.</small>';
+ if(miss.length)h+='<span class="bmmiss">Absentes dans l\'app : '+E(miss.join(', '))+'. Crée-les dans ➕ Ajouter › 📚 Matières.</span>';
+ return h+'</div>';
+}
+function menu(){
+ if(ST)return;
+ const D=load(),cnt={};['A','B','C','E','MIX','CUS'].forEach(c=>{cnt[c]=pickFor(D,c).length});
+ let h='<div class="c"><b>💣 Bombardement</b><small style="display:block;margin:4px 0 0">Série individuelle du QPS : un seul joueur, un chrono, le plus de questions possible. Bonne réponse : +5 points. « Passe » : aucun point perdu.</small></div>';
+ h+='<div class="bmcats">'+ORDER.map(c=>'<button class="bmc'+(M.cat===c?' on':'')+'" onclick="BMB.sel(\''+c+'\')"><i>'+CATS[c].e+'</i><b>'+c+' · '+E(CATS[c].n)+'</b><small>'+cnt[c]+' questions</small></button>').join('')
+  +'<button class="bmc'+(M.cat==='MIX'?' on':'')+'" onclick="BMB.sel(\'MIX\')"><i>🎲</i><b>Mixte A·B·C·E</b><small>'+cnt.MIX+' questions</small></button>'
+  +'<button class="bmc'+(M.cat==='CUS'?' on':'')+'" onclick="BMB.sel(\'CUS\')"><i>🧩</i><b>Je choisis</b><small>'+cnt.CUS+' questions</small></button></div>';
+ h+=infoH(D);
+ const durs=[20,30,45,60,90,120,180,300];if(durs.indexOf(M.dur)<0){durs.push(M.dur);durs.sort((a,b)=>a-b)}
+ const mx=[[120,'Très courtes (≤ 120 caractères)'],[200,'Courtes (≤ 200)'],[320,'Moyennes (≤ 320)'],[0,'Toutes']];
+ h+='<div class="c"><b>⚙️ Réglages</b>'
+  +'<div class="row"><span>Durée du bombardement</span><select onchange="BMB.set(\'dur\',this.value)">'+durs.map(x=>'<option value="'+x+'"'+(x===M.dur?' selected':'')+'>'+x+' s</option>').join('')+'<option value="custom">Autre durée…</option></select></div>'
+  +'<div class="row"><span>Longueur des questions</span><select onchange="BMB.set(\'max\',this.value)">'+mx.map(x=>'<option value="'+x[0]+'"'+(x[0]===M.max?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div>'
+  +'<div class="row"><span>Lire la question à voix haute</span><input type="checkbox" '+(M.tts?'checked':'')+' onchange="BMB.set(\'tts\',this.checked)"></div>'
+  +(HASSR()?'<div class="row"><span>Micro en continu (je réponds à voix haute)</span><input type="checkbox" '+(M.mic?'checked':'')+' onchange="BMB.set(\'mic\',this.checked)"></div><div class="row"><span>Voix stricte (pas de « redis-le »)</span><input type="checkbox" '+(M.strict?'checked':'')+' onchange="BMB.set(\'strict\',this.checked)"></div>':'<small style="display:block;margin-top:6px">Reconnaissance vocale indisponible sur ce navigateur : réponses écrites.</small>')
+  +'</div>';
+ h+='<button class="b wide" onclick="BMB.go()">▶ Lancer le bombardement</button>';
+ h+='<details class="c"'+(mapOpen?' open':'')+' ontoggle="BMB.mo(this.open)"><summary><b>⚙️ Classer mes matières</b></summary><small style="display:block;margin:6px 0">L\'app devine la catégorie d\'après le nom de la matière. Corrige ici si besoin.</small>'
+  +D.map(d=>'<div class="row" style="margin:6px 0"><span>'+E(d.s.icon)+' '+E(d.s.name)+'</span><span>'+ORDER.map(c=>'<button class="bmchip'+(d.c.indexOf(c)>-1?' on':'')+'" onclick="BMB.mp(\''+d.s.id+'\',\''+c+'\')">'+c+'</button>').join('')+'</span></div>').join('')
+  +'<button class="b g" onclick="BMB.mr()">↺ Classement automatique</button></details>';
+ const H=J('cnh_bmhist',[]),B=J('cnh_bmbest',{});
+ if(H.length)h+='<div class="c"><b>Dernières sessions</b>'+H.slice(0,6).map(x=>'<div class="evh"><span>'+E(x.d)+' · '+E(x.l)+' · '+x.t+' s</span><b>'+x.s+' pts</b></div>').join('')+'</div>';
+ $b('bmbox').innerHTML=h;
+}
+
+/* ---------- partie ---------- */
+function drawGame(lab){
+ let l='';for(let i=150;i>=1;i--)l+='<div class="bmn" id="bmn'+i+'">Question '+i+'</div>';
+ $b('bmbox').innerHTML='<div class="bmtop"><button class="x" onclick="BMB.quit()">✕</button><div class="bmcat">'+E(lab)+'</div><div class="bmsc"><small>SCORE</small><b id="bm_sc">0</b></div></div>'
+  +'<div class="bmtm"><b id="bm_tm">'+ST.dur+'</b><span>s</span><div class="bar"><i id="bm_bar" style="width:100%"></i></div></div>'
+  +'<div class="bmw"><div class="bmq"><small class="lab" id="bm_lab">&nbsp;</small><div class="bmqt l" id="bm_qt"></div></div><div class="bml" id="bm_l">'+l+'</div></div>'
+  +'<div id="bm_fb" class="bmfb"></div>'
+  +'<div class="bmin">'+(HASSR()?'<button class="mic" id="bm_mic" onclick="BMB.mt()">🎤</button>':'')+'<input id="bm_a" placeholder="Ta réponse (ou « passe »)…" autocomplete="off" autocapitalize="off" autocorrect="off" onkeydown="if(event.key===\'Enter\')BMB.sub()"><button class="b" onclick="BMB.sub()">OK</button><button class="b g" onclick="BMB.pass()">⏭</button></div>'
+  +'<div id="bm_heard" class="bmh"></div>';
+ const lad=$b('bm_l');lad.scrollTop=lad.scrollHeight;
+}
+const fb=h=>{const e=$b('bm_fb');if(e)e.innerHTML=h};
+function ladder(n){
+ const l=$b('bm_l'),el=$b('bmn'+n);if(!l||!el)return;el.classList.add('cur');
+ l.scrollTo({top:el.offsetTop-l.clientHeight/2+el.offsetHeight/2,behavior:n===1?'auto':'smooth'});
+}
+function begin(P,lab){
+ if(P.length<3){note('Pas assez de questions dans cette sélection ('+P.length+')');return}
+ try{unlock()}catch(e){}
+ LAST={P:P.slice(),lab:lab,cat:M.cat};
+ const names={};subs().forEach(s=>{names[s.id]=s.name});
+ const oth=[],seen=new Set();P.forEach(e=>variants(e.a).forEach(v=>{const n=nz(v);if(n&&!seen.has(n)){seen.add(n);oth.push({n:n,p:pk(v)})}}));
+ ST={P:P,bag:shuf(P.slice()),lab:lab,names:names,oth:oth,dur:M.dur,left:M.dur,n:0,score:0,log:[],cur:null,on:false,fin:false,vt:0,tk:0,mp:false,micWant:!!(M.mic&&HASSR()),reco:null};
+ document.body.classList.add('play');window.scrollTo(0,0);
+ drawGame(lab);
+ if(ST.micWant)startMic();
+ const s=ST,qt=$b('bm_qt');qt.textContent='Prêt ?';let c=4;
+ s.cd=setInterval(()=>{if(ST!==s)return clearInterval(s.cd);c--;if(c>0){qt.textContent=c;try{tone(660,.12,'sine',.25)}catch(e){}}else{clearInterval(s.cd);run()}},900);
+}
+function run(){
+ const s=ST;if(!s)return;s.on=true;
+ try{tone(990,.25,'sine',.3)}catch(e){}
+ s.tick=setInterval(()=>{
+  s.left--;const t=$b('bm_tm'),b=$b('bm_bar');
+  if(t){t.textContent=Math.max(0,s.left);t.className=s.left<=10?'low':''}
+  if(b)b.style.width=Math.max(0,s.left*100/s.dur)+'%';
+  if(s.left<=5&&s.left>0){try{tone(880,.1,'sine',.25)}catch(e){}}
+  if(s.left<=0)finish();
+ },1000);
+ nextQ();
+}
+function nextQ(){
+ const s=ST;if(!s||s.fin)return;
+ if(!s.bag.length)s.bag=shuf(s.P.slice());
+ s.cur=s.bag.pop();s.n++;s.vt=0;
+ const e=s.cur,qt=$b('bm_qt');
+ $b('bm_lab').textContent=(e.k==='qa'?'QUESTION':'DÉFINITION · TROUVE LE TERME')+' · '+(s.names[e.m]||'');
+ qt.textContent=e.q;qt.className='bmqt '+(e.q.length>200?'s':e.q.length>110?'m':'l');
+ const a=$b('bm_a');if(a){a.value='';if(!s.micWant||innerWidth>=900)try{a.focus()}catch(x){}}
+ ladder(s.n);
+ if(M.tts){const tk=++s.tk;s.mp=true;stopMic(true);speak(e.q,()=>{if(ST===s&&tk===s.tk&&!s.fin){s.mp=false;startMic()}})}
+}
+function grade(kind,given){
+ const s=ST;if(!s||!s.on||s.fin)return;
+ const e=s.cur,n=s.n,first=variants(e.a)[0]||e.a;
+ s.log.push({n:n,e:e,kind:kind,given:given||''});
+ if(kind==='ok')s.score+=5;
+ const m=$b('bmn'+n);if(m)m.className='bmn '+kind;
+ $b('bm_sc').textContent=s.score;
+ fb(kind==='ok'?'<b class="ok">✓ +5</b>':kind==='ps'?'<span>⏭ Passée · <b>'+E(first)+'</b></span>':'<b class="ko">✗ C\'était : '+E(first)+'</b>');
+ try{if(kind==='ok')sfx(true);else if(kind==='ko')sfx(false);buzz(kind==='ok'?30:kind==='ko'?[80,40,80]:20)}catch(x){}
+ nextQ();
+}
+/* micro continu */
+function setMicUI(on){const m=$b('bm_mic');if(m){m.classList.toggle('on',!!on);m.textContent=on?'🎙️':'🎤'}}
+function quick(alts){const vn=variants(ST.cur.a).map(nz);return alts.some(a=>vn.indexOf(nz(strip(a)))>-1)}
+function voice(alts,fin){
+ const s=ST;if(!s||!s.on||s.fin)return;
+ if(alts.some(a=>/^(passe|passer|suivant|next)$/.test(nz(a))))return grade('ps');
+ if(vmatch(alts,s.cur.a,s.oth))return grade('ok',alts[0]);
+ if(!fin)return;
+ if(M.strict||s.vt>=1)return grade('ko',alts[0]);
+ s.vt=1;fb('<span class="ko">« '+E(alts[0])+' » — redis-le</span>');
+}
+function startMic(){
+ const s=ST;if(!s||!s.micWant||s.mp||s.fin||!HASSR())return;
+ stopMic(true);
+ const r=new SR();r.lang='fr-FR';r.continuous=true;r.interimResults=true;r.maxAlternatives=8;let used=-1;
+ r.onstart=()=>{try{resumeAc()}catch(e){}setMicUI(1)};
+ r.onresult=ev=>{
+  if(ST!==s||s.reco!==r)return;
+  for(let i=ev.resultIndex;i<ev.results.length;i++){
+   if(i<=used)continue;const res=ev.results[i],alts=[];
+   for(let j=0;j<res.length;j++)alts.push(res[j].transcript);
+   const h=$b('bm_heard');if(h)h.textContent='« '+alts[0]+' »';
+   if(!s.on||!s.cur)continue;
+   if(res.isFinal){used=i;voice(alts,true)}
+   else if(quick(alts)){used=i;voice(alts,false)}
+  }
+ };
+ r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){s.micWant=false;fb('<span class="ko">Micro refusé : autorise-le dans les réglages du navigateur.</span>');setMicUI(0)}};
+ r.onend=()=>{setMicUI(0);if(ST===s&&s.reco===r&&s.micWant&&!s.mp&&!s.fin)setTimeout(startMic,250)};
+ s.reco=r;try{r.start()}catch(e){}
+}
+function stopMic(silent){
+ const s=ST,r=s&&s.reco;
+ if(r){r.onend=r.onresult=r.onerror=r.onstart=null;try{r.abort()}catch(e){}s.reco=null}
+ if(!silent)setMicUI(0);
+}
+/* fin de partie */
+function finish(){
+ const s=ST;if(!s||s.fin)return;s.fin=true;
+ clearInterval(s.tick);clearInterval(s.cd);stopMic();try{speechSynthesis.cancel()}catch(e){}
+ document.body.classList.remove('play');
+ const ok=s.log.filter(l=>l.kind==='ok').length,ko=s.log.filter(l=>l.kind==='ko').length,ps=s.log.filter(l=>l.kind==='ps').length;
+ const key=(LAST&&LAST.cat||'x')+'_'+s.dur,B=J('cnh_bmbest',{}),rec=s.score>0&&s.score>(B[key]||0);
+ if(rec){B[key]=s.score;W('cnh_bmbest',B)}
+ const H=J('cnh_bmhist',[]);H.unshift({d:new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),l:s.lab.replace(/^Catégorie /,''),t:s.dur,s:s.score});W('cnh_bmhist',H.slice(0,15));
+ LASTLOG=s.log;ST=null;
+ try{tone(220,.9,'triangle',.4);tone(330,.9,'triangle',.25,.05)}catch(e){}
+ const missed=s.log.filter(l=>l.kind!=='ok').length;
+ $b('bmbox').innerHTML='<div class="c"><div class="bigs">💣</div><p class="t" style="text-align:center">'+s.score+' points</p>'
+  +'<p style="text-align:center"><small>'+E(s.lab)+' · '+s.dur+' s</small></p>'
+  +(rec?'<p class="ok" style="text-align:center">🏆 Nouveau record !</p>':(B[key]?'<p style="text-align:center"><small>Record : '+B[key]+' pts</small></p>':''))
+  +'<div class="stats"><div><b>'+s.log.length+'</b><small>Répondues</small></div><div><b class="ok">'+ok+'</b><small>Bonnes</small></div><div><b class="ko">'+ko+'</b><small>Fausses</small></div><div><b>'+ps+'</b><small>Passées</small></div></div></div>'
+  +'<button class="b" onclick="BMB.again()">↻ Rejouer</button>'+(missed?'<button class="b g" onclick="BMB.redo()">🔁 Revoir les ratées ('+missed+')</button>':'')+'<button class="b g" onclick="BMB.menu()">⚙️ Changer</button><button class="b g" onclick="go(\'home\')">🏠 Accueil</button>'
+  +'<div class="c"><b>Récapitulatif</b>'+(s.log.length?s.log.map(l=>'<div class="rcp"><b>'+l.n+'</b><span>'+(l.kind==='ok'?'✅':l.kind==='ko'?'❌':'⏭')+' <small>'+E(l.e.q.length>120?l.e.q.slice(0,120)+'…':l.e.q)+'</small><br><b style="color:var(--tx)">→ '+E(variants(l.e.a).join(' · '))+'</b></span></div>').join(''):'<small>Aucune question traitée.</small>')+'</div>';
+ window.scrollTo(0,0);
+ if(rec){try{CELEB('Nouveau record !',s.score+' points','1')}catch(e){}}
+}
+function abort(){
+ const s=ST;if(!s)return;s.fin=true;clearInterval(s.tick);clearInterval(s.cd);stopMic();try{speechSynthesis.cancel()}catch(e){}
+ ST=null;document.body.classList.remove('play');
+}
+
+/* ---------- actions ---------- */
+window.BMB={
+ menu:menu,
+ sel(c){M.cat=c;sv();menu()},
+ cs(id,on){M.cus=(M.cus||[]).filter(x=>x!==id);if(on)M.cus.push(id);sv();menu()},
+ set(k,v){
+  if(k==='dur'){if(v==='custom'){const n=parseInt(prompt('Durée en secondes (5 à 900)',M.dur),10);if(n>=5&&n<=900)M.dur=n}else M.dur=+v}
+  else if(k==='max')M.max=+v;else M[k]=v;
+  sv();menu();
+ },
+ mo(o){mapOpen=!!o},
+ mp(id,c){const s=subs().filter(x=>x.id===id)[0];if(!s)return;const cur=catsOf(s).slice(),i=cur.indexOf(c);if(i>-1)cur.splice(i,1);else cur.push(c);const m=J('cnh_bmmap',{});m[id]=cur;W('cnh_bmmap',m);mapOpen=true;menu()},
+ mr(){W('cnh_bmmap',{});menu()},
+ go(){const D=load();begin(pickFor(D,M.cat),catLabel(M.cat))},
+ again(){if(LAST)begin(LAST.P,LAST.lab)},
+ redo(){
+  if(!LASTLOG||!LAST)return;const seen=new Set(),P=[];
+  LASTLOG.forEach(l=>{if(l.kind!=='ok'&&!seen.has(l.e)){seen.add(l.e);P.push(l.e)}});
+  begin(P,'Questions ratées');
+ },
+ quit(){abort();menu()},
+ sub(){
+  const s=ST;if(!s||!s.on)return;const i=$b('bm_a'),v=i.value.trim();if(!v)return;
+  if(/^(passe|passer|suivant)$/.test(fold(v).replace(/[^a-z]/g,'')))return grade('ps');
+  grade(okAns(v,s.cur.a)?'ok':'ko',v);
+ },
+ pass(){const s=ST;if(s&&s.on)grade('ps')},
+ mt(){const s=ST;if(!s)return;if(!HASSR())return fb('<span class="ko">Micro indisponible sur ce navigateur.</span>');s.micWant=!s.micWant;if(s.micWant){s.mp=false;startMic()}else stopMic()}
+};
+
+/* ---------- intégration dans l'app ---------- */
+const sec=document.createElement('section');sec.id='bm';sec.className='sec';sec.innerHTML='<div id="bmbox"></div>';document.querySelector('main').appendChild(sec);
+const g0=go;go=function(id){if(id!=='bm'&&ST)abort();g0(id);if(id==='bm')menu()};
+const bar=$b('sc5');
+if(bar){const b=document.createElement('button');b.innerHTML='<i><b>💣</b></i><span>Bombard.</span>';b.onclick=()=>go('bm');bar.insertBefore(b,bar.children[2]||null)}
+const st=$b('start');if(st)st.insertAdjacentHTML('beforeend','<button class="b" onclick="go(\'bm\')">💣 Bombardement (QPS)</button>');
+})();
+</script>
+
   
 </body>
 </html>
