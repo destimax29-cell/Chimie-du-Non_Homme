@@ -4757,5 +4757,424 @@ const st=$b('start');if(st)st.insertAdjacentHTML('beforeend','<button class="b" 
 #bmbox .bmpart .bpb{display:flex;gap:6px}#bmbox .bmpart .bpb .b{margin:0;padding:10px 14px}
 @media (max-width:600px){#bmbox .bmpart{flex-direction:column;align-items:stretch}#bmbox .bmpart .bpb .b:first-child{flex:1}}
 </style>
+<script id="atelier">
+/* =====================================================================
+   ATELIER : nettoyage intelligent, fusion de matières, bilan + MENU ☰
+   (module autonome : n'utilise que les globales sûres de l'app)
+   ===================================================================== */
+(function(){
+'use strict';
+const $q=id=>document.getElementById(id);
+const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rg=k=>{try{return RAW.g.call(localStorage,k)}catch(e){return null}};
+const rs=(k,v)=>{try{RAW.s.call(localStorage,k,v)}catch(e){}};
+const rx=k=>{try{RAW.x.call(localStorage,k)}catch(e){}};
+const rj=(k,d)=>{try{const v=JSON.parse(rg(k));return v==null?d:v}catch(e){return d}};
+const sk=(id,n)=>id==='chimie'?n:id+'_'+n;
+const pl=n=>n>1?'s':'';
+function tst(m,u){let t=$q('toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}
+  t.innerHTML='<span>'+E(m)+'</span>'+(u?'<button>Annuler</button>':'');t.classList.add('on');
+  if(u)t.querySelector('button').onclick=()=>{u();t.classList.remove('on')};
+  clearTimeout(tst.t);tst.t=setTimeout(()=>t.classList.remove('on'),u?9000:2400)}
+
+/* ---------- matières ---------- */
+const BUI=[{id:'chimie',icon:'⚗️',name:'Chimie',b:1},{id:'physique',icon:'⚛️',name:'Physique',b:1}];
+const subjects=()=>{const u=rj('cnhsubjs',[]);return BUI.concat((Array.isArray(u)?u:[]).map(x=>({id:x.id,icon:x.icon||'📘',name:x.name||x.id})))};
+const subj=id=>subjects().find(s=>s.id===id)||{id,icon:'📘',name:id};
+const parseL=l=>{const i=l.indexOf('::');return i<0?null:{t:l.slice(0,i).trim(),d:l.slice(i+2).trim()}};
+/* liste effective d'une matière quelconque (intégré - supprimés + modifiés + perso) */
+function entries(id){
+  const base=(BASES[id]||'').split('\n').map(parseL).filter(Boolean),
+        dl=rj(sk(id,'cnhdel'),[]),ov=rj(sk(id,'cnhov'),{}),cu=rj(sk(id,'cnh'),[]),out=[];
+  base.forEach(e=>{if(dl.includes(e.t))return;const o=ov[e.t];out.push(Object.assign({},e,o||{},{_src:'base',_k:e.t}))});
+  cu.forEach((e,i)=>out.push(Object.assign({},e,{_src:'custom',_ci:i})));
+  return out;
+}
+
+/* ---------- similarité ---------- */
+const STOP=new Set('le la les un une des de du d l et ou en au aux est sont qui que quoi dans par pour sur avec sans son sa ses leur leurs ce cet cette ces il elle on se plus moins tres comme ainsi entre sous peut etre ete fait cela celui celle ceux the of and'.split(' '));
+const strip=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const toks=d=>{const s=new Set(),m=strip(d).match(/[a-z0-9]{3,}/g)||[];m.forEach(w=>{if(STOP.has(w))return;s.add(w.length>4?w.replace(/(s|x)$/,''):w)});return s};
+const akey=a=>strip(a).replace(/^(le |la |les |l'|l’|un |une |des |du |de la |d')/,'').replace(/[^a-z0-9]/g,'');
+const stem=k=>k.length>4?k.replace(/(s|x)$/,''):k;
+const nrmd=s=>strip(s).replace(/[^a-z0-9]/g,'');
+function lev(a,b,max){
+  if(Math.abs(a.length-b.length)>max)return max+1;
+  let p=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){const c=[i];let mn=i;
+    for(let j=1;j<=b.length;j++){const v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));c[j]=v;if(v<mn)mn=v}
+    if(mn>max)return max+1;p=c}
+  return p[b.length];
+}
+const hsh=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
+function prep(list){
+  return list.map((e,i)=>{
+    const al=e.t.split('|').map(x=>x.trim()).filter(Boolean),ks=[...new Set(al.map(akey).filter(Boolean))];
+    return{e,i,al,ks,st:[...new Set(ks.map(stem))],tk:toks(e.d||''),kx:(ks[0]||'')+'#'+nrmd(e.d||'')};
+  });
+}
+const TH={1:{dd:.95,td:.5,ty:.8},2:{dd:.88,td:.3,ty:.65},3:{dd:.78,td:.15,ty:.5}};
+function rel(a,b,S){
+  let inter=0;a.tk.forEach(w=>{if(b.tk.has(w))inter++});
+  const mn=Math.min(a.tk.size,b.tk.size),un=a.tk.size+b.tk.size-inter,jac=un?inter/un:0,con=mn>=6?inter/mn:0,sim=Math.max(jac,con*.92);
+  const same=a.ks.some(k=>b.ks.includes(k)),stm=!same&&a.st.some(k=>b.st.includes(k));
+  let typo=false;
+  if(!same&&!stm)for(const x of a.st){if(x.length<6)continue;for(const y of b.st){if(y.length<6)continue;if(lev(x,y,x.length>=10?2:1)<=(x.length>=10?2:1)){typo=true;break}}if(typo)break}
+  const T=TH[S];
+  if(same||stm){return sim>=T.td||a.kx===b.kx?{k:'dup',sim,w:same?'même terme':'singulier / pluriel'}:{k:'homo',sim,w:'même terme, sens différents ?'}}
+  if(typo&&sim>=T.ty)return{k:'dup',sim,w:'terme très proche (faute ?)'};
+  if(sim>=T.dd&&mn>=5)return{k:'dup',sim,w:'définitions quasi identiques',defo:1};
+  return null;
+}
+function engine(P,S){
+  const N=P.length,pairs=new Map(),add=(i,j)=>{if(i===j)return;if(i>j){const t=i;i=j;j=t}pairs.set(i*N+j,[i,j])};
+  const tm=new Map();
+  P.forEach((p,i)=>p.st.forEach(s=>{if(s.length<2)return;let a=tm.get(s);if(!a)tm.set(s,a=[]);a.push(i)}));
+  tm.forEach(a=>{if(a.length>1&&a.length<=40)for(let x=0;x<a.length;x++)for(let y=x+1;y<a.length;y++)add(a[x],a[y])});
+  const bk=new Map();
+  P.forEach((p,i)=>p.st.forEach(s=>{if(s.length>=6){const k=s.slice(0,3);let a=bk.get(k);if(!a)bk.set(k,a=[]);a.push([i,s])}}));
+  bk.forEach(a=>{if(a.length>1&&a.length<=80)for(let x=0;x<a.length;x++)for(let y=x+1;y<a.length;y++){
+    if(a[x][0]===a[y][0]||Math.abs(a[x][1].length-a[y][1].length)>2)continue;const lm=a[x][1].length>=10?2:1;if(lev(a[x][1],a[y][1],lm)<=lm)add(a[x][0],a[y][0])}});
+  const df=new Map();P.forEach(p=>p.tk.forEach(w=>df.set(w,(df.get(w)||0)+1)));
+  const inv=new Map();
+  P.forEach((p,i)=>{if(p.tk.size<4)return;p.tk.forEach(w=>{if(df.get(w)<=30){let a=inv.get(w);if(!a)inv.set(w,a=[]);a.push(i)}})});
+  P.forEach((p,i)=>{if(p.tk.size<4)return;const c=new Map();
+    p.tk.forEach(w=>{const a=inv.get(w);if(a)a.forEach(j=>{if(j>i)c.set(j,(c.get(j)||0)+1)})});
+    c.forEach((n,j)=>{if(n>=3)add(i,j)})});
+  const par=P.map((_,i)=>i),fd=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+  const par2=P.map((_,i)=>i),fd2=x=>{while(par2[x]!==x){par2[x]=par2[par2[x]];x=par2[x]}return x};
+  const dupP=[],hoP=[];
+  pairs.forEach(([i,j])=>{const r=rel(P[i],P[j],S);if(!r)return;if(r.k==='dup'){par[fd(i)]=fd(j);dupP.push([i,j,r])}else{hoP.push([i,j,r])}});
+  const mk=(par,fdx,prs,homo)=>{
+    const g=new Map();prs.forEach(([i,j,r])=>{const a=fdx(i);let o=g.get(a);if(!o)g.set(a,o={m:new Set(),why:new Set(),sims:[]});o.m.add(i);o.m.add(j);o.why.add(r.w);o.sims.push(r.sim)});
+    const out=[];g.forEach(o=>{const m=[...o.m].sort((x,y)=>x-y).map(i=>P[i]);if(m.length<2||m.length>12)return;
+      out.push({m,why:[...o.why],sim:Math.min(...o.sims),sure:!homo&&Math.min(...o.sims)>=.6&&[...o.why].every(w=>w==='même terme'||w==='singulier / pluriel'),homo,sig:hsh(m.map(p=>p.kx).sort().join('~'))})});
+    return out};
+  const dups=mk(par,fd,dupP,false);
+  const inDup=new Set();dups.forEach(c=>c.m.forEach(p=>inDup.add(p.i)));
+  const hp=hoP.filter(([i,j])=>!inDup.has(i)&&!inDup.has(j));hp.forEach(([i,j])=>{par2[fd2(i)]=fd2(j)});
+  const homs=mk(par2,fd2,hp,true);
+  return{dups,homs};
+}
+const locked=e=>!!e.p;
+const score=p=>(p.e.d||'').length+15*p.al.length+(locked(p.e)?1e4:0);
+const bestOf=m=>m.slice().sort((a,b)=>score(b)-score(a))[0];
+function unionAlias(keep,others){
+  const seen=new Set(),out=[];
+  [keep].concat(others).forEach(p=>p.al.forEach(a=>{const k=akey(a);if(k&&!seen.has(k)){seen.add(k);out.push(a)}}));
+  return out.join('|');
+}
+function mergedOf(m,homo){
+  const k=bestOf(m),o=m.filter(x=>x!==k),t=unionAlias(k,o);
+  let d=k.e.d;
+  if(homo){const ds=[k].concat(o).map(p=>p.e.d).filter((x,i,a)=>x&&a.indexOf(x)===i);d=ds.join(' — ')}
+  else{o.forEach(p=>{if((p.e.d||'').length>d.length)d=p.e.d})}
+  return{keep:k,t,d};
+}
+
+/* ---------- opérations sur la matière ACTIVE ---------- */
+const snapA=()=>({c:JSON.stringify(custom),o:JSON.stringify(rd('cnhov','{}')),d:JSON.stringify(rd('cnhdel','[]')),r:JSON.stringify(rd('cnhtrash','[]')),e:JSON.stringify(err)});
+const undoA=s=>()=>{custom=JSON.parse(s.c);save();wr('cnhov',JSON.parse(s.o));wr('cnhdel',JSON.parse(s.d));wr('cnhtrash',JSON.parse(s.r));
+  Object.keys(err).forEach(k=>delete err[k]);Object.assign(err,JSON.parse(s.e));wr('cnhe',err);render();home();ATL.draw()};
+function commit(del,edit){
+  const delS=new Set(del),tr=rd('cnhtrash','[]'),dl=rd('cnhdel','[]'),ov=rd('cnhov','{}');let ch=0;
+  del.forEach(e=>{if(locked(e))return;tr.unshift({t:e.t,d:e.d,s:e.s||'',b:e.b||'',c:custom.includes(e)?1:0,x:Date.now()});
+    if(!custom.includes(e)){const k=e.b||e.t;if(!dl.includes(k))dl.push(k);delete ov[k]}ch++});
+  custom=custom.filter(e=>!(delS.has(e)&&!locked(e)));
+  edit.forEach(x=>{const e=x.e,old=e.t;
+    if(custom.includes(e)){e.t=x.t;e.d=x.d;if(old!==x.t&&err[old]){err[x.t]=err[old];delete err[old]}}
+    else ov[e.b||e.t]={t:x.t,d:x.d};ch++});
+  save();wr('cnhdel',dl);wr('cnhov',ov);wr('cnhtrash',tr.slice(0,500));wr('cnhe',err);
+  return ch;
+}
+const isCust=e=>custom.includes(e);
+
+/* ---------- ATELIER ---------- */
+const ATL=window.ATL={tab:'clean',sens:+(rg('cnh_cl_sens')||2),lim:12,res:null,f:null};
+const sec=document.createElement('section');sec.id='tl';sec.className='sec';
+sec.innerHTML='<div class="c" style="margin-top:6px"><b style="font-size:20px">🧰 Atelier</b><br><small>Nettoyer, fusionner, faire le bilan de tes matières. Tout est annulable.</small></div><div class="seg" id="tl_t"><button data-k="clean">🧹 Nettoyer</button><button data-k="fus">🔀 Fusionner</button><button data-k="bil">📊 Bilan</button></div><div id="tl_b"></div>';
+document.querySelector('main').appendChild(sec);
+$q('tl_t').onclick=e=>{const b=e.target.closest('button');if(b)ATL.open(b.dataset.k)};
+
+ATL.open=function(k){
+  ATL.tab=k||ATL.tab;ATL.lim=12;
+  go('tl');
+  [...$q('tl_t').children].forEach(b=>b.classList.toggle('on',b.dataset.k===ATL.tab));
+  ATL.draw();window.scrollTo(0,0);
+};
+ATL.draw=function(){
+  if(!sec.classList.contains('on'))return;
+  const b=$q('tl_b');
+  try{b.innerHTML=ATL.tab==='clean'?vClean():ATL.tab==='fus'?vFus():vBil()}catch(e){b.innerHTML='<div class="c">Erreur : '+E(e.message)+'</div>';console.error(e)}
+};
+const chip=(t,c)=>'<span class="chp'+(c?' '+c:'')+'">'+t+'</span>';
+const orig=e=>isCust(e)?chip('✍️ perso'):locked(e)?chip('🔒 équipe'):chip('📦 intégré');
+const clamp=(s,n)=>{s=s||'';return s.length>n?s.slice(0,n)+'…':s};
+const sw=(tab)=>{const S=subjects(),a=subj(SUBJ);return '<div class="row"><span>Autre matière ?</span><select onchange="ATL.sw(this.value,\''+tab+'\')">'+S.map(s=>'<option value="'+s.id+'"'+(s.id===SUBJ?' selected':'')+'>'+E(s.icon+' '+s.name)+'</option>').join('')+'</select></div>'};
+ATL.sw=function(id,tab){if(id===SUBJ)return;try{sessionStorage.setItem('cnh_atl_go',tab)}catch(e){}SUBJM.go(id)};
+
+/* ----- onglet Nettoyer ----- */
+function analyse(){
+  const A=all(),P=prep(A),seen=new Map(),exact=[],U=[];
+  P.forEach(p=>{const f=seen.get(p.kx);if(f){(f.cp=f.cp||[]).push(p);exact.push(p)}else{seen.set(p.kx,p);U.push(p)}});
+  U.forEach((p,i)=>p.i=i);
+  const R=engine(U,ATL.sens),ign=rd('cnh_cl_ign','[]');
+  const dups=R.dups.filter(c=>!ign.includes(c.sig)),homs=R.homs.filter(c=>!ign.includes(c.sig));
+  const fm=[];A.forEach(e=>{if(!isCust(e))return;const t=e.t.split('|').map(x=>x.trim().replace(/\s+/g,' ')).filter(Boolean),u=[],s=new Set();
+      t.forEach(x=>{const k=akey(x);if(k&&!s.has(k)){s.add(k);u.push(x)}});const nt=u.join('|'),nd=(e.d||'').trim().replace(/\s+/g,' ');
+      if(nt!==e.t||nd!==e.d)fm.push({e,t:nt,d:nd})});
+  const vide=A.filter(e=>isCust(e)&&(!akey((e.t||'').split('|')[0])||!(e.d||'').trim()));
+  return{A,exact,dups,homs,fm,vide,sure:dups.filter(c=>c.sure&&!c.m.some(p=>locked(p.e)&&c.m.filter(q=>locked(q.e)).length>1))};
+}
+function vClean(){
+  const R=ATL.res=analyse(),s=subj(SUBJ),L=[ATL.sens];
+  const lv=[[1,'Prudente','Seulement les doublons très probables.'],[2,'Normale','Bon équilibre (recommandé).'],[3,'Large','Attrape aussi les doublons mal reformulés : vérifie bien.']];
+  let h='<div class="c"><b>'+E(s.icon+' '+s.name)+'</b> <small>· '+R.A.length+' termes</small>'+sw('clean')
+    +'<div class="row"><span>Sensibilité</span><span class="seg2">'+lv.map(x=>'<button class="'+(x[0]===ATL.sens?'on':'')+'" onclick="ATL.ss('+x[0]+')">'+x[1]+'</button>').join('')+'</span></div><small>'+lv.find(x=>x[0]===ATL.sens)[2]+' Le nettoyage détecte aussi les fautes de frappe, les pluriels, les synonymes en commun et les définitions reformulées.</small></div>';
+  h+='<div class="atg"><div><b>'+R.exact.length+'</b><small>doublon'+(R.exact.length>1?'s':'')+' exact'+(R.exact.length>1?'s':'')+'</small></div><div><b>'+R.dups.length+'</b><small>groupes de quasi-doublons</small></div><div><b>'+R.homs.length+'</b><small>même terme, sens différents</small></div><div><b>'+(R.fm.length+R.vide.length)+'</b><small>à mettre en forme</small></div></div>';
+  h+='<div class="c">'
+   +'<button class="b wide" onclick="ATL.exact()"'+(R.exact.length?'':' disabled')+'>🗑 Supprimer les '+R.exact.length+' doublon'+pl(R.exact.length)+' exact'+pl(R.exact.length)+'</button>'
+   +'<button class="b wide" style="margin-top:8px" onclick="ATL.auto()"'+(R.sure.length?'':' disabled')+'>🔗 Fusionner automatiquement les '+R.sure.length+' groupe'+pl(R.sure.length)+' sûr'+pl(R.sure.length)+'</button>'
+   +'<button class="b g wide" style="margin-top:8px" onclick="ATL.fmt()"'+((R.fm.length+R.vide.length)?'':' disabled')+'>✨ Mettre en forme ('+R.fm.length+') et retirer les entrées vides ('+R.vide.length+')</button>'
+   +'<small style="display:block;margin-top:8px">Les termes supprimés vont dans la corbeille (30 jours). Un bouton « Annuler » apparaît après chaque action.</small></div>';
+  const G=R.dups.concat(R.homs);
+  if(!G.length&&!R.exact.length)h+='<div class="c" style="text-align:center"><div style="font-size:40px">✅</div><b>Rien à nettoyer</b><br><small>Aucun doublon détecté à ce niveau de sensibilité. Essaie « Large » pour une recherche plus poussée.</small></div>';
+  G.slice(0,ATL.lim).forEach((c,gi)=>{
+    const mg=mergedOf(c.m,c.homo);
+    h+='<div class="c atc"><div class="ach">'+(c.homo?chip('❓ sens différents ?','w'):chip(c.sure?'✅ doublon probable':'⚠️ à vérifier',c.sure?'g':'w'))+c.why.map(w=>chip(E(w))).join('')+'<span class="chp">'+Math.round(c.sim*100)+' % de ressemblance</span></div>'
+     +c.m.map((p,mi)=>'<div class="atm"><div class="att"><b>'+E(p.al[0]||'')+'</b>'+(p.al.length>1?'<small> · '+E(p.al.slice(1).join(', '))+'</small>':'')+' '+orig(p.e)+(p.cp?chip('+'+p.cp.length+' copie'+pl(p.cp.length)):'')+'</div><p>'+E(clamp(p.e.d,220))+'</p><button class="b g sm" onclick="ATL.keep('+gi+','+mi+')">Garder seulement celle-ci</button></div>').join('')
+     +'<div class="agr">➜ Résultat si tu fusionnes : <b>'+E(mg.t.split('|')[0])+'</b>'+(mg.t.includes('|')?' <small>('+E(mg.t.split('|').slice(1).join(', '))+')</small>':'')+'<br><small>'+E(clamp(mg.d,160))+'</small></div>'
+     +'<div class="row2"><button class="b" onclick="ATL.merge('+gi+')">🔗 '+(c.homo?'Réunir en une entrée':'Fusionner en une seule')+'</button><button class="b g" onclick="ATL.ign('+gi+')">'+(c.homo?'Garder les deux':'Ce ne sont pas des doublons')+'</button></div></div>';
+  });
+  if(G.length>ATL.lim)h+='<button class="b g wide" onclick="ATL.more()">Afficher '+Math.min(12,G.length-ATL.lim)+' groupes de plus ('+(G.length-ATL.lim)+' restants)</button>';
+  return h;
+}
+ATL.more=()=>{ATL.lim+=12;ATL.draw()};
+ATL.ss=n=>{ATL.sens=n;rs('cnh_cl_sens',String(n));ATL.lim=12;ATL.draw()};
+const grp=gi=>ATL.res.dups.concat(ATL.res.homs)[gi];
+function after(msg,sn){render();home();ATL.draw();tst(msg,undoA(sn))}
+ATL.exact=()=>{const R=ATL.res,sn=snapA();const n=commit(R.exact.map(p=>p.e),[]);after(n+' doublon'+pl(n)+' exact'+pl(n)+' supprimé'+pl(n),sn)};
+ATL.fmt=()=>{const R=ATL.res,sn=snapA();const n=commit(R.vide,R.fm.map(x=>({e:x.e,t:x.t,d:x.d})));after(R.fm.length+' mis en forme, '+R.vide.length+' vide'+pl(R.vide.length)+' retiré'+pl(R.vide.length),sn)};
+function applyMerge(c){
+  const mg=mergedOf(c.m,c.homo),del=[],ed=[];
+  c.m.forEach(p=>{if(p!==mg.keep){del.push(p.e);(p.cp||[]).forEach(q=>del.push(q.e))}});
+  (mg.keep.cp||[]).forEach(q=>del.push(q.e));
+  if(mg.t!==mg.keep.e.t||mg.d!==mg.keep.e.d)ed.push({e:mg.keep.e,t:mg.t,d:mg.d});
+  return{del,ed};
+}
+ATL.merge=gi=>{const c=grp(gi);if(!c)return;const sn=snapA(),o=applyMerge(c);commit(o.del,o.ed);after('Fusionné : « '+c.m[0].al[0]+' »',sn)};
+ATL.keep=(gi,mi)=>{const c=grp(gi);if(!c)return;const sn=snapA(),del=[];c.m.forEach((p,i)=>{if(i!==mi){del.push(p.e);(p.cp||[]).forEach(q=>del.push(q.e))}});commit(del,[]);after('Gardé : « '+c.m[mi].al[0]+' »',sn)};
+ATL.ign=gi=>{const c=grp(gi);if(!c)return;const ig=rd('cnh_cl_ign','[]');ig.push(c.sig);wr('cnh_cl_ign',ig);ATL.draw();tst('Groupe ignoré',()=>{wr('cnh_cl_ign',ig.filter(x=>x!==c.sig));ATL.draw()})};
+ATL.auto=()=>{const R=ATL.res,sn=snapA();let del=[],ed=[],n=0;
+  R.sure.forEach(c=>{const o=applyMerge(c);del=del.concat(o.del);ed=ed.concat(o.ed);n++});
+  commit(del,ed);after(n+' groupe'+pl(n)+' fusionné'+pl(n)+' automatiquement',sn)};
+
+/* ----- onglet Bilan ----- */
+function vBil(){
+  const S=subjects();if(!ATL.bs||!S.some(s=>s.id===ATL.bs))ATL.bs=SUBJ;
+  const id=ATL.bs,L=entries(id),sb=subj(id);
+  const P=prep(L),seen=new Set();let ex=0;P.forEach(p=>{if(seen.has(p.kx))ex++;else seen.add(p.kx)});
+  const U=P.filter((p,i)=>P.findIndex(q=>q.kx===p.kx)===i);U.forEach((p,i)=>p.i=i);
+  const R=engine(U,2),short=L.filter(e=>(e.d||'').length<25),long=L.filter(e=>(e.d||'').length>300),syn=L.filter(e=>e.t.includes('|')).length;
+  const avg=L.length?Math.round(L.reduce((a,e)=>a+(e.d||'').length,0)/L.length):0,cu=L.filter(e=>e._src==='custom').length;
+  return '<div class="c"><b>📊 Bilan</b><div class="row"><span>Matière</span><select onchange="ATL.bs=this.value;ATL.draw()">'+S.map(s=>'<option value="'+s.id+'"'+(s.id===id?' selected':'')+'>'+E(s.icon+' '+s.name)+'</option>').join('')+'</select></div></div>'
+   +'<div class="atg"><div><b>'+L.length+'</b><small>termes</small></div><div><b>'+(L.length-cu)+'</b><small>intégrés</small></div><div><b>'+cu+'</b><small>ajoutés par toi</small></div><div><b>'+syn+'</b><small>avec synonymes</small></div></div>'
+   +'<div class="atg"><div><b>'+avg+'</b><small>caractères / définition</small></div><div><b>'+short.length+'</b><small>définitions très courtes</small></div><div><b>'+long.length+'</b><small>définitions très longues</small></div><div><b>'+(ex+R.dups.length)+'</b><small>doublons possibles</small></div></div>'
+   +(ex+R.dups.length&&id===SUBJ?'<div class="c"><button class="b wide" onclick="ATL.open(\'clean\')">🧹 Nettoyer cette matière</button></div>':(ex+R.dups.length?'<div class="c"><button class="b wide" onclick="ATL.sw(\''+id+'\',\'clean\')">🧹 Ouvrir « '+E(sb.name)+' » pour la nettoyer</button></div>':'<div class="c" style="text-align:center">✅ Aucun doublon repéré</div>'))
+   +(short.length?'<div class="c"><b>Définitions très courtes</b><small style="display:block;margin:4px 0 8px">À compléter pour mieux réviser :</small>'+short.slice(0,8).map(e=>'<div class="row"><span>'+E(e.t.split('|')[0])+'</span><small>'+E(clamp(e.d,40))+'</small></div>').join('')+(short.length>8?'<small>… et '+(short.length-8)+' autres</small>':'')+'</div>':'')
+   +'<div class="c"><b>Aller plus loin</b><div class="row2" style="margin-top:8px"><button class="b g" onclick="ATL.open(\'fus\')">🔀 Fusionner</button><button class="b g" onclick="LEXV.filt(\'trash\')">🗑 Corbeille</button><button class="b g" onclick="EXP.open()">📄 Exporter</button></div></div>';
+}
+
+/* ----- onglet Fusionner ----- */
+function fPlan(o){
+  const LB=entries(o.b),LA=entries(o.a),PB=prep(LB),PA=prep(LA);
+  PB.forEach(p=>p.side='B');PA.forEach(p=>p.side='A');
+  const P=PB.concat(PA);P.forEach((p,i)=>p.i=i);
+  const add=[],edits=[],ex=[];let fused=0,dropped=0,skippedExact=0,homo=0;
+  const used=new Set();
+  if(o.pol==='both'){
+    const kb=new Set(PB.map(p=>p.kx));
+    PA.forEach(p=>{if(kb.has(p.kx))skippedExact++;else add.push(p)});
+  }else{
+    const R=engine(P,o.sens);homo=R.homs.filter(c=>c.m.some(p=>p.side==='A')&&c.m.some(p=>p.side==='B')).length;
+    R.dups.forEach(c=>{
+      const B=c.m.filter(p=>p.side==='B'),A=c.m.filter(p=>p.side==='A');c.m.forEach(p=>used.add(p.i));
+      if(B.length&&A.length){
+        const k=bestOf(B);
+        if(o.pol==='merge'){const t=unionAlias(k,A),d=[k].concat(A).reduce((m,p)=>(p.e.d||'').length>m.length?p.e.d:m,k.e.d||'');
+          if(t!==k.e.t||d!==k.e.d)edits.push({p:k,t,d});fused++;if(ex.length<8)ex.push([A[0].al[0],k.al[0],c.sim])}
+        else if(o.pol==='source'){const a=bestOf(A);if(a.e.t!==k.e.t||a.e.d!==k.e.d)edits.push({p:k,t:a.e.t,d:a.e.d});fused++;if(ex.length<8)ex.push([a.al[0],k.al[0],c.sim])}
+        else{dropped++;if(ex.length<8)ex.push([A[0].al[0],k.al[0],c.sim])}
+        B.forEach(p=>used.add(p.i));
+      }else if(A.length){
+        if(o.pol==='merge'){const m=mergedOf(A,false);add.push({e:Object.assign({},m.keep.e,{t:m.t,d:m.d})})}
+        else add.push(bestOf(A));
+        dropped+=A.length-1;
+      }
+    });
+    PA.forEach(p=>{if(!used.has(p.i))add.push(p)});
+  }
+  return{PB,add,edits,fused,dropped,skippedExact,homo,ex,total:LB.length+add.length,nA:LA.length,nB:LB.length};
+}
+function cleanE(e,keep){const o={t:e.t,d:e.d};if(e.s)o.s=e.s;if(keep&&e.o)o.o=e.o;return o}
+function vFus(){
+  const S=subjects(),u=rj('cnh_undo_fusion',null);
+  let h='';
+  const msg=(()=>{try{return sessionStorage.getItem('cnh_atl_msg')}catch(e){return null}})();
+  if(msg){h+='<div class="c" style="border-color:var(--ac)"><b>✅ '+E(msg)+'</b></div>';try{sessionStorage.removeItem('cnh_atl_msg')}catch(e){}}
+  if(S.length<2)return h+'<div class="c"><b>🔀 Fusionner</b><br><small>Il te faut au moins deux matières. Crée-en une dans <b>Ajouter › Matières</b>.</small></div>';
+  const f=ATL.f=ATL.f||{a:(S.find(s=>s.id!==SUBJ)||S[1]).id,b:SUBJ,mode:'add',pol:'merge',sens:2,name:'',del:false,qa:true};
+  if(!S.some(s=>s.id===f.a))f.a=S[0].id;if(!S.some(s=>s.id===f.b))f.b=S[0].id;
+  const opt=sel=>S.map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+E(s.icon+' '+s.name)+' ('+entries(s.id).length+')</option>').join('');
+  const same=f.a===f.b,p=same?null:fPlan(f),sa=subj(f.a),sb=subj(f.b);
+  const qa=rj('cnh_qa',[]),nq=qa.filter(q=>q&&(q.m===f.a||(f.mode==='new'&&q.m===f.b))).length;
+  h+='<div class="c"><b>🔀 Fusionner deux matières</b><small style="display:block;margin:4px 0 8px">Les termes de la matière <b>source</b> sont ajoutés à la matière <b>cible</b>, en évitant les doublons.</small>'
+   +'<div class="row"><span>Source (A)</span><select onchange="ATL.fs(\'a\',this.value)">'+opt(f.a)+'</select></div>'
+   +'<div class="row"><span>Cible (B)</span><select onchange="ATL.fs(\'b\',this.value)">'+opt(f.b)+'</select></div>'
+   +'<div class="row"><span>Résultat</span><select onchange="ATL.fs(\'mode\',this.value)"><option value="add"'+(f.mode==='add'?' selected':'')+'>Ajouter A dans B (B grandit)</option><option value="new"'+(f.mode==='new'?' selected':'')+'>Créer une nouvelle matière (A et B inchangées)</option></select></div>'
+   +(f.mode==='new'?'<input id="fs_name" placeholder="Nom de la nouvelle matière" value="'+E(f.name||(sa.name+' + '+sb.name))+'" oninput="ATL.f.name=this.value">':'')
+   +'<div class="row"><span>Si le même terme existe des deux côtés</span><select onchange="ATL.fs(\'pol\',this.value)">'
+   +[['merge','Fusionner (synonymes réunis, définition la plus complète)'],['target','Garder la version de B'],['source','Garder la version de A'],['both','Tout garder (ne rien dédoublonner)']].map(x=>'<option value="'+x[0]+'"'+(f.pol===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div>'
+   +(f.pol!=='both'?'<div class="row"><span>Sensibilité</span><span class="seg2">'+[[1,'Prudente'],[2,'Normale'],[3,'Large']].map(x=>'<button class="'+(x[0]===f.sens?'on':'')+'" onclick="ATL.fs(\'sens\','+x[0]+')">'+x[1]+'</button>').join('')+'</span></div>':'')
+   +(nq?'<div class="row"><span>Déplacer aussi mes '+nq+' question'+pl(nq)+' personnelle'+pl(nq)+'</span><input type="checkbox" '+(f.qa?'checked':'')+' onchange="ATL.f.qa=this.checked"></div>':'')
+   +(f.mode==='add'&&!sa.b?'<div class="row"><span>Supprimer « '+E(sa.name)+' » ensuite</span><input type="checkbox" '+(f.del?'checked':'')+' onchange="ATL.f.del=this.checked"></div>':'')
+   +'</div>';
+  if(same)h+='<div class="c" style="color:var(--er)">Choisis deux matières différentes.</div>';
+  else{
+    h+='<div class="atg"><div><b>'+p.nA+'</b><small>termes dans A</small></div><div><b>'+p.nB+'</b><small>termes dans B</small></div><div><b>'+p.add.length+'</b><small>nouveaux termes ajoutés</small></div><div><b>'+p.total+'</b><small>total après fusion</small></div></div>'
+     +'<div class="c"><b>Aperçu</b><div class="row"><span>Termes identiques ou très proches</span><b>'+(p.fused+p.dropped+p.skippedExact)+'</b></div>'
+     +(f.pol==='merge'||f.pol==='source'?'<div class="row"><span>… fusionnés dans B</span><b>'+p.fused+'</b></div>':'')
+     +'<div class="row"><span>Même terme, sens différents (gardés tous les deux)</span><b>'+p.homo+'</b></div>'
+     +(p.ex.length?'<small style="display:block;margin:8px 0 4px">Exemples :</small>'+p.ex.map(x=>'<div class="row"><span>'+E(x[0])+' ⇄ '+E(x[1])+'</span><small>'+Math.round(x[2]*100)+' %</small></div>').join(''):'')
+     +'<button class="b wide" style="margin-top:12px" onclick="ATL.go()">🔀 Lancer la fusion</button></div>';
+  }
+  if(u&&Date.now()-u.t<864e5)h+='<div class="c"><b>↩ Dernière fusion</b><br><small>'+E(u.label||'')+' · il y a '+Math.max(1,Math.round((Date.now()-u.t)/60000))+' min</small><button class="b g wide" style="margin-top:8px" onclick="ATL.undoF()">Annuler cette fusion</button></div>';
+  return h;
+}
+ATL.fs=(k,v)=>{const f=ATL.f;f[k]=k==='sens'?+v:v;if(k==='a'&&f.b===v){f.b=(subjects().find(s=>s.id!==v)||{}).id||f.b}ATL.draw()};
+ATL.go=function(){
+  const f=ATL.f;if(!f||f.a===f.b)return;const p=fPlan(f),sa=subj(f.a),sb=subj(f.b);
+  const nm=(f.mode==='new'?((f.name||'').trim()||sa.name+' + '+sb.name):sb.name);
+  if(!confirm((f.mode==='new'?'Créer « '+nm+' »':'Fusionner « '+sa.name+' » dans « '+sb.name+' »')+' ?\n\n+ '+p.add.length+' nouveaux termes, '+p.fused+' fusionnés, total '+p.total+'.'+(f.del?'\n\n« '+sa.name+' » sera supprimée ensuite.':'')+'\n\nTu pourras annuler juste après.'))return;
+  let rid=f.b;const keys=new Set(['cnhsubjs','cnhsubj','cnh_qa']);
+  if(f.mode==='new'){
+    const S=subjects();let id='x'+(norm(nm)||Date.now().toString(36)),b0=id,i=2;while(S.some(s=>s.id===id))id=b0+(i++);rid=id;
+    keys.add(sk(id,'cnh'));
+  }else{keys.add(sk(f.b,'cnh'));keys.add(sk(f.b,'cnhov'))}
+  const dA=f.mode==='add'&&f.del&&!sa.b;
+  if(dA)for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(f.a+'_'))keys.add(k)}
+  const snap={};keys.forEach(k=>{snap[k]=rg(k)});
+  try{
+    const ents=a=>a.e?a.e:a.e;
+    if(f.mode==='new'){
+      const out=p.PB.map(q=>{const c=cleanE(q.e,1);const ed=p.edits.find(x=>x.p===q);if(ed){c.t=ed.t;c.d=ed.d}return c}).concat(p.add.map(q=>cleanE(q.e,1)));
+      rs(sk(rid,'cnh'),JSON.stringify(out));
+      const U=rj('cnhsubjs',[]);U.push({id:rid,icon:'🔀',name:nm});rs('cnhsubjs',JSON.stringify(U));
+    }else{
+      const C=rj(sk(f.b,'cnh'),[]),ov=rj(sk(f.b,'cnhov'),{});
+      p.edits.forEach(x=>{const e=x.p.e;if(e._src==='custom'){if(C[e._ci]){C[e._ci].t=x.t;C[e._ci].d=x.d}}else ov[e._k]={t:x.t,d:x.d}});
+      p.add.forEach(q=>C.push(cleanE(q.e,1)));
+      rs(sk(f.b,'cnh'),JSON.stringify(C));rs(sk(f.b,'cnhov'),JSON.stringify(ov));
+    }
+    if(f.qa){const Q=rj('cnh_qa',[]);let n=0;Q.forEach(q=>{if(q&&(q.m===f.a||(f.mode==='new'&&q.m===f.b))){q.m=rid;n++}});if(n)rs('cnh_qa',JSON.stringify(Q))}
+    if(dA){keys.forEach(k=>{if(k.startsWith(f.a+'_'))rx(k)});rs('cnhsubjs',JSON.stringify(rj('cnhsubjs',[]).filter(s=>s.id!==f.a)))}
+    rs('cnhsubj',rid);
+    rs('cnh_undo_fusion',JSON.stringify({t:Date.now(),snap,label:(f.mode==='new'?'Création de « '+nm+' »':'« '+sa.name+' » → « '+sb.name+' »'),newKeys:f.mode==='new'?[sk(rid,'cnh')]:[]}));
+    try{sessionStorage.setItem('cnh_atl_go','fus');sessionStorage.setItem('cnh_atl_msg','Fusion terminée : '+p.total+' termes dans « '+(f.mode==='new'?nm:sb.name)+' ».')}catch(e){}
+    ATL.f=null;location.reload();
+  }catch(e){alert('Erreur pendant la fusion : '+e.message+'\nRestauration des données…');Object.keys(snap).forEach(k=>snap[k]===null?rx(k):rs(k,snap[k]))}
+};
+ATL.undoF=function(){
+  const u=rj('cnh_undo_fusion',null);if(!u||!confirm('Annuler la dernière fusion ('+(u.label||'')+') ?'))return;
+  Object.keys(u.snap).forEach(k=>u.snap[k]===null?rx(k):rs(k,u.snap[k]));rx('cnh_undo_fusion');
+  try{sessionStorage.setItem('cnh_atl_go','fus');sessionStorage.setItem('cnh_atl_msg','Fusion annulée ✓')}catch(e){}
+  location.reload();
+};
+
+/* ---------- styles ---------- */
+const st=document.createElement('style');st.textContent=`
+#tl .seg2{display:flex;gap:4px;flex:none}#tl .seg2 button{border:1px solid var(--bd);background:var(--g);color:var(--tx);border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}#tl .seg2 button.on{background:var(--ac);color:#04251c;border-color:var(--ac)}
+#tl .atg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}#tl .atg>div{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px 8px;text-align:center}#tl .atg b{display:block;font-size:24px;color:var(--ac)}#tl .atg small{color:var(--mu);font-size:11px}
+#tl .chp{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--g);border:1px solid var(--bd);color:var(--mu);margin:0 4px 4px 0}#tl .chp.g{color:#2ecc71;border-color:#2ecc71}#tl .chp.w{color:#f5a623;border-color:#f5a623}
+#tl .atm{padding:10px 0;border-top:1px solid var(--bd)}#tl .atm p{margin:4px 0 6px;font-size:14px;color:var(--mu);line-height:1.4}#tl .att small{color:var(--mu)}
+#tl .agr{margin:8px 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ac) 10%,var(--card));border:1px dashed var(--ac);font-size:14px}
+#tl .row2{display:flex;gap:8px}#tl .row2 .b{flex:1;margin:0}
+#tl_b>.c{margin-top:8px}#tl .sm{padding:6px 12px;font-size:13px}
+@media(max-width:600px){#tl .atg{grid-template-columns:repeat(2,1fr)}}
+#mn .mnh{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);margin:18px 4px 6px}
+#mn .mng{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:900px){#mn .mng{grid-template-columns:1fr 1fr}}
+#mn .mni{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--bd);cursor:pointer;text-align:left;color:var(--tx);width:100%}
+#mn .mni:hover{border-color:var(--ac)}#mn .mni i{font-style:normal;font-size:24px;width:34px;text-align:center;flex:none}#mn .mni b{display:block;font-size:15px}#mn .mni small{color:var(--mu);font-size:12px;line-height:1.3}
+#mn #mn_s{margin:6px 0 0;font-size:16px;padding:12px 14px}
+#mnb{font-size:20px}
+`;document.head.appendChild(st);
+
+/* =====================================================================
+   MENU ☰ : toutes les fonctions, rangées par thème, avec recherche
+   ===================================================================== */
+const adTab=k=>{go('ad');const b=document.querySelectorAll('#ad .seg button')[k];if(b)b.click()};
+const MN=[
+ ['📚 Étudier',[
+  ['📖','Lexique','Parcourir, chercher et trier tes termes',()=>go('lex'),'dictionnaire termes definitions'],
+  ['⏱','Challenge 60 secondes','Questions en rafale, tente de battre ton record',()=>{go('ch');play('time')},'chrono quiz rapide'],
+  ['♾️','Mode illimité','Sans chrono, à ton rythme',()=>{go('ch');play('inf')},'sans limite'],
+  ['📝','Mes erreurs','Revoir les termes que tu as ratés',()=>{go('ch');play('err')},'revision fautes'],
+  ['🎯','Évaluer','Évaluation par lettres',()=>go('ev'),'examen test'],
+  ['🏆','Cursus','Ton parcours et ta progression',()=>go('cur'),'progression plan'],
+  ['⭐','Favoris','Tes termes marqués',()=>LEXV.filt('fav'),'etoile'],
+  ['🎲','Terme au hasard','Tomber sur un terme',()=>LEXV.rnd(),'aleatoire']]],
+ ['🎮 Jouer et s\'entraîner à plusieurs',[
+  ['💣','Bombardement','Chrono, parcours par parties, ou coach avec écran projeté',()=>go('bm'),'qps projecteur coach parties'],
+  ['❓','Quiz','Questions à choix',()=>go('qz'),'qcm'],
+  ['🏛','QG (équipe)','Membres, règles, documents, défis',()=>go('qg'),'equipe luftwaffe admin'],
+  ['💌','Carte à partager','Créer une carte à envoyer',()=>CARTE.open(),'image partage'],
+  ['🖥','Mode projection','Afficher en grand pour un groupe',()=>{const b=$q('projb');if(b)b.click()},'ecran projecteur']]],
+ ['🧰 Gérer le contenu',[
+  ['➕','Ajouter un terme','Un par un ou en lot',()=>adTab(0),'nouveau creer'],
+  ['📄','Importer un document','Word, PDF, texte : l\'app repère les définitions',()=>adTab(1),'docx pdf fichier'],
+  ['📚','Mes matières','Créer, renommer, changer de matière',()=>adTab(2),'sujet cours'],
+  ['🧹','Nettoyer et dédoublonner','Doublons exacts ET quasi-doublons, avec aperçu',()=>ATL.open('clean'),'doublon similaire propre alleger'],
+  ['🔀','Fusionner deux matières','Réunir deux lexiques sans doublons',()=>ATL.open('fus'),'merge combiner'],
+  ['📊','Bilan d\'une matière','Statistiques et points à corriger',()=>ATL.open('bil'),'statistiques'],
+  ['🗑','Corbeille','Retrouver un terme supprimé (30 jours)',()=>LEXV.filt('trash'),'supprime restaurer'],
+  ['📄','Exporter le lexique','PDF, fiches, documents',()=>EXP.open(),'imprimer pdf']]],
+ ['💾 Sauvegarde et données',[
+  ['💾','Sauvegarde et restauration','Exporter ou restaurer toutes tes données',()=>BK.open(),'backup export'],
+  ['📲','Transférer mes données','Passer d\'un appareil ou d\'un navigateur à l\'autre',()=>adTab(3),'copier coller telephone'],
+  ['🛟','Copie de sécurité','Revenir à l\'état du premier lancement',()=>XF.bak(),'restaurer secours']]],
+ ['⚙️ Personnaliser',[
+  ['⚙️','Réglages','Profil, couleurs, son, voix, données',()=>go('set'),'parametres options'],
+  ['🎵','Playlist','Ta musique pendant l\'étude',()=>go('set'),'musique chansons'],
+  ['🎨','Style du lexique','Couleurs des termes et définitions',()=>go('set'),'apparence theme']]]
+];
+const msec=document.createElement('section');msec.id='mn';msec.className='sec';
+document.querySelector('main').appendChild(msec);
+function mnDraw(q){
+  const Q=strip(q||'').trim();let n=0,h='<div class="c" style="margin-top:6px"><b style="font-size:20px">☰ Tout l\'app, au même endroit</b><br><small>Matière active : <b>'+E(subj(SUBJ).icon+' '+subj(SUBJ).name)+'</b> · '+all().length+' termes. Raccourci : <b>Ctrl + K</b></small><input id="mn_s" placeholder="🔎 Chercher une fonction (ex : doublons, fusion, sauvegarde…)" value="'+E(q||'')+'" oninput="MENU.q(this.value)" autocomplete="off"></div>';
+  MN.forEach((g,gi)=>{
+    const L=g[1].map((x,i)=>[x,i]).filter(([x])=>!Q||strip(x[1]+' '+x[2]+' '+x[4]).includes(Q));if(!L.length)return;
+    h+='<div class="mnh">'+g[0]+'</div><div class="mng">'+L.map(([x,i])=>{n++;return '<button class="mni" onclick="MENU.run('+gi+','+i+')"><i>'+x[0]+'</i><span><b>'+E(x[1])+'</b><small>'+E(x[2])+'</small></span></button>'}).join('')+'</div>';
+  });
+  if(!n)h+='<div class="c" style="text-align:center;margin-top:10px">Aucune fonction ne correspond à « '+E(q)+' ».</div>';
+  msec.innerHTML=h;
+}
+window.MENU={open(q){go('mn');mnDraw(q||'');const s=$q('mn_s');if(s){s.focus();s.setSelectionRange(s.value.length,s.value.length)}window.scrollTo(0,0)},
+  q(v){mnDraw(v);const s=$q('mn_s');if(s){s.focus();s.setSelectionRange(v.length,v.length)}},
+  run(g,i){try{MN[g][1][i][3]()}catch(e){console.error(e);tst('Cette fonction n\'est pas disponible ici')}}};
+/* point d'entrée : bouton ☰ dans l'en-tête, nav, accueil */
+{const hb=document.querySelector('header>span:last-child');if(hb){const b=document.createElement('button');b.id='mnb';b.title='Menu : toutes les fonctions (Ctrl+K)';b.textContent='☰';b.onclick=()=>MENU.open();hb.insertBefore(b,hb.firstChild)}
+ const nv=document.querySelector('nav');if(nv){const b=document.createElement('button');b.dataset.t='mn';b.innerHTML='<span class="i">☰</span>Menu';b.onclick=()=>MENU.open();nv.appendChild(b)}
+ const bar=$q('sc5');if(bar){const mk=(ic,tx,fn)=>{const b=document.createElement('button');b.innerHTML='<i><b>'+ic+'</b></i><span>'+tx+'</span>';b.onclick=fn;return b};bar.insertBefore(mk('🧰','Atelier',()=>ATL.open('clean')),bar.children[1]||null);bar.appendChild(mk('☰','Tout',()=>MENU.open()))}}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K')&&!document.body.classList.contains('play')){e.preventDefault();MENU.open()}});
+/* anciens points d'entrée -> nouvel Atelier */
+if(window.CLEAN)CLEAN.open=()=>ATL.open('clean');
+/* Ajouter › Matières : accès direct */
+{const sbx=$q('subjbox');if(sbx){const d=document.createElement('div');d.className='row2';d.style.cssText='display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap';
+  d.innerHTML='<button class="b g" style="flex:1" onclick="ATL.open(\'clean\')">🧹 Nettoyer</button><button class="b g" style="flex:1" onclick="ATL.open(\'fus\')">🔀 Fusionner</button><button class="b g" style="flex:1" onclick="ATL.open(\'bil\')">📊 Bilan</button>';sbx.parentNode.insertBefore(d,sbx)}}
+/* reprise après changement de matière / fusion */
+try{const g=sessionStorage.getItem('cnh_atl_go');if(g){sessionStorage.removeItem('cnh_atl_go');setTimeout(()=>ATL.open(g),400)}}catch(e){}
+})();
+
+</script>
 </body>
 </html>
